@@ -1,10 +1,51 @@
-# SFMule
+<div align="center">
+  <img src="docs/assets/mule.png" alt="The SFMule pack mule mascot" width="180">
+  <h1>SFMule</h1>
+  <p><strong>Good work, carried together.</strong></p>
+  <p>A native macOS workspace for collaborating with coding agents.</p>
+  <p>
+    <a href="https://github.com/jacobjiangwei/SFMule/releases/latest/download/SFMule.dmg"><strong>Download for macOS</strong></a>
+    · <a href="https://jacobjiangwei.github.io/SFMule/">Website</a>
+    · <a href="#quick-start">Quick start</a>
+    · <a href="#how-it-works">How it works</a>
+    · <a href="#build-from-source">Build from source</a>
+  </p>
+  <p>macOS 26+ · GitHub Copilot CLI · Open source</p>
+</div>
 
-SFMule is a native macOS workspace for collaborating with coding agents. It keeps agent conversations, activity and project worktrees on your Mac.
+---
 
-## Install
+## Meet your coding crew
 
-Download `SFMule.dmg` from [Releases](https://github.com/jacobjiangwei/SFMule/releases/latest), open it, and drag SFMule into Applications. Requires macOS 26 or later. To use Copilot agents, install and sign in to [GitHub Copilot CLI](https://docs.github.com/en/copilot/how-tos/copilot-cli/install-copilot-cli) before following the in-app setup.
+SFMule brings your repository, conversations, and coding agents into one native Mac workspace. Instead of juggling separate sessions, start a thread, bring the right agents into the conversation, and follow the work in context.
+
+- **A place to talk.** Organize conversations into channels and threads, and mention agents when you need them.
+- **Room to work in parallel.** New threads get their own Git worktree and branch.
+- **Your workspace, on your Mac.** SFMule keeps conversations, agent activity, and workspace files locally and runs your local CLI.
+- **A team that fits.** Choose agent roles and models during setup; add or configure agents later.
+
+The current app interface is in Chinese. Copilot is the supported CLI provider; other providers shown in setup are not yet enabled.
+
+## Quick start
+
+1. Download `SFMule.dmg` from [Releases](https://github.com/jacobjiangwei/SFMule/releases/latest), open it, and drag SFMule into Applications. Requires macOS 26 or later. If a release is not available yet, [build from source](#build-from-source).
+2. [Install GitHub Copilot CLI](https://docs.github.com/en/copilot/how-tos/copilot-cli/install-copilot-cli) and sign in. Open SFMule and follow the CLI check, model, and permission-policy steps.
+3. Enter a Git repository URL or select a local repository. SFMule clones it into a workspace.
+4. Choose your initial agents, finish setup, and start a thread. Mention a teammate to involve them.
+
+**Permissions matter:** the approval policy asks for confirmation; the allow-all policy passes `--allow-all` to the CLI. Choose the policy that fits your workflow.
+
+## How it works
+
+```text
+Git repository  →  SFMule workspace  →  thread + worktree  →  agents collaborate
+```
+
+Each workspace has a repository and space for worktrees, agents, and artifacts. Threads keep the conversation connected to its work. SFMule hosts your local Copilot CLI; it is not itself a model provider.
+
+## Why a mule?
+
+A mule is a dependable companion for the long haul. Our little pack mule is a reminder that good work is easier to carry together. 🫏
 
 ## Build from source
 
@@ -13,5 +54,7 @@ Open `apps/macos/SFMule/SFMule.xcodeproj` in Xcode 27.2 or later and run the `SF
 ```sh
 bash apps/macos/SFMule/Tests/run-agent-sessions.sh
 ```
+
+The [website](https://jacobjiangwei.github.io/SFMule/) is served by GitHub Pages from `main` → `/docs`. Open [`docs/index.html`](docs/index.html) to preview it locally.
 
 For maintainers: see [Publishing a release](docs/releasing.md). Source code is licensed under the [MIT License](LICENSE).

@@ -39,12 +39,10 @@ struct CreateWorkspaceOnboardingView: View {
             Color(red: 0.09, green: 0.10, blue: 0.13).ignoresSafeArea()
             VStack(alignment: .leading, spacing: 18) {
                 HStack(spacing: 14) {
-                    ZStack {
-                        RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .fill(LinearGradient(colors: [Color(red: 0.48, green: 0.25, blue: 0.68), Color(red: 0.27, green: 0.15, blue: 0.45)], startPoint: .topLeading, endPoint: .bottomTrailing))
-                            .frame(width: 46, height: 46)
-                        Text("SF").font(.title3.bold()).foregroundStyle(.white)
-                    }
+                    Image("MuleMascot")
+                        .resizable().scaledToFill().frame(width: 46, height: 46)
+                        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .accessibilityLabel("SFMule 吉祥物")
                     VStack(alignment: .leading, spacing: 4) {
                         Text("欢迎使用 SFMule").font(.title2.bold())
                         OnboardingStepHeader(currentStep: step)

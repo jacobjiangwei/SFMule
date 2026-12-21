@@ -9,6 +9,20 @@ struct SettingsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
+                HStack(spacing: 12) {
+                    Image("MuleMascot")
+                        .resizable().scaledToFill().frame(width: 44, height: 44)
+                        .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+                        .accessibilityLabel("SFMule 吉祥物")
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("SFMule").font(.headline)
+                        Text("像可靠的小骡子一样，陪你和 coding agents 一起搬运创意。")
+                            .font(InterfaceTypography.secondary).foregroundStyle(.secondary)
+                    }
+                }
+
+                Divider()
+
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("CLI 引擎与官方登录").font(.headline)
