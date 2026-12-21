@@ -6,6 +6,7 @@
   <p>
     <a href="https://github.com/jacobjiangwei/SFMule/releases/latest/download/SFMule.dmg"><strong>Download for macOS</strong></a>
     · <a href="https://jacobjiangwei.github.io/SFMule/">Website</a>
+    · <a href="https://jacobjiangwei.github.io/SFMule/#tour">App tour</a>
     · <a href="#quick-start">Quick start</a>
     · <a href="#how-it-works">How it works</a>
     · <a href="#build-from-source">Build from source</a>
@@ -18,6 +19,8 @@
 ## Meet your coding crew
 
 SFMule brings your repository, conversations, and coding agents into one native Mac workspace. Instead of juggling separate sessions, start a thread, bring the right agents into the conversation, and follow the work in context.
+
+[![SFMule's Trail Notes demo with a coding task, agent replies and the thread's Git branch](docs/assets/thread-workspace.webp)](https://jacobjiangwei.github.io/SFMule/#tour)
 
 - **A place to talk.** Organize conversations into channels and threads, and mention agents when you need them.
 - **Room to work in parallel.** New threads get their own Git worktree and branch.
