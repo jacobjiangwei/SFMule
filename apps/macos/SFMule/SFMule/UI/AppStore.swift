@@ -1,0 +1,626 @@
+import AppKit
+import Foundation
+import Observation
+
+enum NavTab: String, CaseIterable {
+    case chat
+    case mentions
+    case agents
+}
+
+@Observable
+@MainActor
+final class AppStore {
+    let paths: WorkspacePaths
+    let db: ChatDatabase
+    let appLog: AppLogStore
+    let logStore: AgentLogFileStore
+    let git: GitWorktreeManager
+    let mcp: MCPBridgeHandler
+    let server: LocalHTTPWebSocketServer
+    let cliManager: CLIManager
+    let keepAwake: PowerKeepAwake
+    let supervisor: AgentSupervisor
+
+    var workspaces: [Workspace] = []
+    var activeWorkspaceID: String?
+    var channels: [Channel] = []
+    var selectedChannelID: String?
+    var members: [Member] = []
+    var agentConfigs: [AgentConfig] = []
+    var agentUsages: [String: AgentUsageSummary] = [:]
+    var agentStates: [String: AgentLiveState] = [:]
+    var channelMessages: [ChatMessage] = []
+    var channelHasMore = false
+    var openThreadRoot: ChatMessage?
+    var threadReplies: [ChatMessage] = []
+    var threadHasMore = false
+    var highlightedMessageID: Int64?
+    var quoteTarget: ChatMessage?
+    var mentions: [MentionItem] = []
+    var selectedAgentID: String?
+    var activeTab: NavTab = .chat
+    var serverPort: UInt16 = 0
+    var cliStatuses: [CLIHealthStatus] = []
+    var defaultProvider: CLIProviderKind = .copilot {
+        didSet { UserDefaults.standard.set(defaultProvider.rawValue, forKey: "sfmule.defaultProvider") }
+    }
+    var defaultModel: String = AgentModelCatalog.defaultModel {
+        didSet { UserDefaults.standard.set(defaultModel, forKey: "sfmule.defaultModel") }
+    }
+    var permissionMode: PermissionMode = .confirm {
+        didSet {
+            UserDefaults.standard.set(permissionMode.rawValue, forKey: "sfmule.permissionMode")
+            Task {
+                await supervisor.setPermissionMode(permissionMode)
+                await mcp.setPermissionMode(permissionMode)
+            }
+        }
+    }
+    var statusBanner: String?
+    var hasBootstrapped = false
+    var showCreateWorkspace = false
+    var forceOnboardingFromStep1 = false
+    var showAddAgent = false
+    var showAppLogs = false
+    var pendingSetupWorkspaceID: String?
+    private(set) var deletingWorkspaceID: String?
+    private(set) var onboardingGeneration = 0
+    private var workspaceCreationInProgress = false
+    private var workspaceConfigurationEdits: Set<String> = []
+    private var pendingDeepLink: URL?
+    private struct PendingPermission {
+        let agentID: String
+        let window: NSWindow
+        let alert: NSAlert
+        let allowID: String?
+        let rejectID: String
+        let continuation: CheckedContinuation<String?, Never>
+    }
+    private var permissionQueue: [PendingPermission] = []
+    private var activePermission: PendingPermission?
+    private var permissionSheetObserver: NSObjectProtocol?
+    private var stoppingAgents: Set<String> = []
+
+    private var eventTask: Task<Void, Never>?
+
+    init(paths: WorkspacePaths = WorkspacePaths()) {
+        self.paths = paths
+        let db = try! ChatDatabase(paths: paths)
+        self.db = db
+        let appLog = AppLogStore(paths: paths)
+        self.appLog = appLog
+        let logStore = AgentLogFileStore(paths: paths)
+        self.logStore = logStore
+        let git = GitWorktreeManager(db: db, paths: paths, appLog: appLog)
+        self.git = git
+        let mcp = MCPBridgeHandler(db: db, git: git, paths: paths)
+        self.mcp = mcp
+        self.server = LocalHTTPWebSocketServer(db: db, mcp: mcp, appLog: appLog)
+        self.cliManager = CLIManager()
+        let keepAwake = PowerKeepAwake()
+        self.keepAwake = keepAwake
+        let copilot = CopilotCLIAdapter()
+        self.supervisor = AgentSupervisor(
+            db: db, paths: paths, logStore: logStore, appLog: appLog, git: git,
+            keepAwake: keepAwake, adapters: [.copilot: copilot]
+        )
+        if let saved = UserDefaults.standard.string(forKey: "sfmule.permissionMode"),
+           let mode = PermissionMode(rawValue: saved) {
+            self.permissionMode = mode
+        }
+        if let savedProv = UserDefaults.standard.string(forKey: "sfmule.defaultProvider"),
+           let prov = CLIProviderKind(rawValue: savedProv) {
+            self.defaultProvider = prov
+        }
+        if let savedModel = UserDefaults.standard.string(forKey: "sfmule.defaultModel"), !savedModel.isEmpty {
+            self.defaultModel = savedModel
+        }
+    }
+
+    var activeWorkspace: Workspace? { workspaces.first(where: { $0.id == activeWorkspaceID }) }
+    var hasGitWorkspace: Bool { workspaces.contains { !($0.repoPath ?? "").isEmpty } }
+    var selectedChannel: Channel? { channels.first(where: { $0.id == selectedChannelID }) }
+    var unreadMentionCount: Int { mentions.filter(\.unread).count }
+    var agents: [Member] { members.filter { $0.kind == .agent } }
+
+    func bootstrap() async {
+        do {
+            let preferred = UInt16(ProcessInfo.processInfo.environment["SFMULE_PORT"] ?? "") ?? 4175
+            let port = try await server.start(preferredPort: preferred)
+            serverPort = port
+            await supervisor.configure(port: port, permissionMode: permissionMode)
+            await mcp.setPermissionMode(permissionMode)
+            await mcp.setOnMessagePosted { [supervisor] msg in
+                Task { await supervisor.handleIncomingMessage(msg) }
+            }
+            await mcp.setOnWorktreeMilestone { [supervisor] threadID in
+                Task { await supervisor.resetThreadStreak(threadID) }
+            }
+            await supervisor.setStateHandler { [weak self] agentID, state in
+                Task { @MainActor [weak self] in self?.agentStates[agentID] = state }
+            }
+            await supervisor.setPermissionHandler { [weak self] agentID, request in
+                await self?.presentPermission(agentID: agentID, request: request)
+            }
+            startEventSubscription()
+            workspaces = try await db.listWorkspaces()
+            if let first = workspaces.first { await switchWorkspace(first.id) }
+            hasBootstrapped = true
+            if let pendingDeepLink {
+                self.pendingDeepLink = nil
+                await openDeepLink(pendingDeepLink)
+            }
+
+            Task { await self.refreshCLIStatuses() }
+        } catch {
+            hasBootstrapped = true
+            statusBanner = "启动失败：\(error.localizedDescription)"
+        }
+    }
+
+    private func presentPermission(agentID: String, request: AgentPermissionRequest) async -> String? {
+        guard !stoppingAgents.contains(agentID) else { return nil }
+        guard let window = NSApp.keyWindow ?? NSApp.mainWindow ?? NSApp.windows.first(where: { $0.isVisible && !$0.isSheet }) else { return nil }
+        let alert = NSAlert()
+        if !NSApp.isActive { NSApp.requestUserAttention(.informationalRequest) }
+        let name = members.first(where: { $0.id == agentID })?.displayName ?? agentID
+        alert.messageText = "\(name) 请求执行操作"
+        alert.informativeText = request.title
+        alert.alertStyle = .warning
+        let detail = NSTextView(frame: NSRect(x: 0, y: 0, width: 460, height: 150))
+        detail.isEditable = false
+        detail.isSelectable = true
+        detail.string = request.detail.isEmpty ? request.title : request.detail
+        let scroll = NSScrollView(frame: detail.frame)
+        scroll.documentView = detail
+        scroll.hasVerticalScroller = true
+        alert.accessoryView = scroll
+        let allow = request.options.first(where: { $0.kind == "allow_once" })
+        let reject = request.options.first(where: { $0.kind == "reject_once" })
+        guard let reject else { return nil }
+        if allow != nil { alert.addButton(withTitle: "仅允许本次") }
+        alert.addButton(withTitle: "拒绝")
+        return await withCheckedContinuation { continuation in
+            permissionQueue.append(PendingPermission(
+                agentID: agentID, window: window, alert: alert,
+                allowID: allow?.id, rejectID: reject.id, continuation: continuation
+            ))
+            showNextPermission()
+        }
+    }
+
+    private func showNextPermission() {
+        guard activePermission == nil, !permissionQueue.isEmpty else { return }
+        if permissionQueue[0].window.attachedSheet != nil {
+            if permissionSheetObserver == nil {
+                permissionSheetObserver = NotificationCenter.default.addObserver(
+                    forName: NSWindow.didEndSheetNotification, object: nil, queue: .main
+                ) { [weak self] _ in
+                    Task { @MainActor [weak self] in self?.showNextPermission() }
+                }
+            }
+            return
+        }
+        if let observer = permissionSheetObserver {
+            NotificationCenter.default.removeObserver(observer)
+            permissionSheetObserver = nil
+        }
+        let pending = permissionQueue.removeFirst()
+        activePermission = pending
+        pending.alert.beginSheetModal(for: pending.window) { [weak self] response in
+            guard let self else {
+                pending.continuation.resume(returning: nil)
+                return
+            }
+            self.activePermission = nil
+            pending.continuation.resume(returning: response == .alertFirstButtonReturn && pending.allowID != nil
+                ? pending.allowID : pending.rejectID)
+            self.showNextPermission()
+        }
+    }
+
+    func stopAgent(_ agentID: String) async {
+        stoppingAgents.insert(agentID)
+        defer { stoppingAgents.remove(agentID) }
+        let cancelled = permissionQueue.filter { $0.agentID == agentID }
+        permissionQueue.removeAll { $0.agentID == agentID }
+        if permissionQueue.isEmpty, let observer = permissionSheetObserver {
+            NotificationCenter.default.removeObserver(observer)
+            permissionSheetObserver = nil
+        }
+        for request in cancelled { request.continuation.resume(returning: nil) }
+        if let active = activePermission, active.agentID == agentID {
+            active.window.endSheet(active.alert.window, returnCode: .alertSecondButtonReturn)
+        }
+        await supervisor.stopAgent(agentID)
+    }
+
+    func createGitWorkspace(gitURL: String, name: String, onProgress: @escaping @Sendable (GitCloneProgress) -> Void = { _ in }) async throws -> Workspace {
+        guard deletingWorkspaceID == nil, !workspaceCreationInProgress else {
+            throw StoreError.invalid("请等待当前工作区操作完成")
+        }
+        workspaceCreationInProgress = true
+        defer { workspaceCreationInProgress = false }
+        let ws = try await git.createWorkspaceWithClone(gitURL: gitURL, explicitName: name, onProgress: onProgress)
+        workspaces = try await db.listWorkspaces()
+        pendingSetupWorkspaceID = ws.id
+        return ws
+    }
+
+    func beginWorkspaceConfiguration(_ id: String) throws {
+        guard deletingWorkspaceID != id, workspaces.contains(where: { $0.id == id }),
+              workspaceConfigurationEdits.insert(id).inserted else {
+            throw StoreError.invalid("工作区不存在或有其他配置操作，请稍后再试")
+        }
+    }
+
+    func endWorkspaceConfiguration(_ id: String) {
+        workspaceConfigurationEdits.remove(id)
+    }
+
+    func deleteWorkspace(_ id: String) async throws {
+        guard deletingWorkspaceID == nil, !workspaceCreationInProgress, !workspaceConfigurationEdits.contains(id) else {
+            throw StoreError.invalid("请等待当前工作区操作完成")
+        }
+        deletingWorkspaceID = id
+        defer { deletingWorkspaceID = nil }
+        let removedAgents = try await db.listAgentConfigs(workspaceID: id)
+        try await supervisor.deleteWorkspace(id: id)
+        workspaces.removeAll { $0.id == id }
+        for config in removedAgents { agentStates.removeValue(forKey: config.memberID) }
+        if pendingSetupWorkspaceID == id { pendingSetupWorkspaceID = nil; dismissOnboarding() }
+        if activeWorkspaceID == id || workspaces.isEmpty {
+            activeWorkspaceID = nil
+            selectedChannelID = nil
+            selectedAgentID = nil
+            openThreadRoot = nil
+            highlightedMessageID = nil
+            quoteTarget = nil
+            channels = []; members = []; agentConfigs = []; agentUsages = [:]; mentions = []
+            channelMessages = []; threadReplies = []; channelHasMore = false; threadHasMore = false
+            showAddAgent = false
+            statusBanner = nil
+            activeTab = .chat
+            if let next = workspaces.first(where: { !($0.repoPath ?? "").isEmpty }) ?? workspaces.first {
+                await switchWorkspace(next.id)
+            } else {
+                relaunchFullOnboarding()
+            }
+        }
+    }
+
+    func finishWorkspaceSetup(
+        workspaceID: String, presetIDs: [String], customModels: [String: String],
+        plugins: [String: Set<String>], skills: [String: String],
+        repositorySkills: [String: [GitHubSkill]], instructions: [String: String],
+        onRepositorySkillsInstalled: (String) -> Void
+    ) async throws {
+        try beginWorkspaceConfiguration(workspaceID)
+        defer { endWorkspaceConfiguration(workspaceID) }
+        let extensions = AgentExtensions(paths: paths)
+        let catalog = plugins.values.contains(where: { !$0.isEmpty })
+            ? try await extensions.browsePlugins(query: "") : []
+        for pid in presetIDs {
+            let model = customModels[pid] ?? defaultModel
+            let existing = try await db.listAgentConfigs(workspaceID: workspaceID).first(where: { $0.presetID == pid })
+            let id: String
+            if let existing { id = existing.memberID }
+            else {
+                let (member, _) = try await db.createAgent(
+                    workspaceID: workspaceID, presetID: pid,
+                    username: "", displayName: "",
+                    provider: defaultProvider, model: model, instruction: instructions[pid] ?? ""
+                )
+                id = member.id
+            }
+            let installed = extensions.installedPlugins(workspaceID: workspaceID, agentID: id)
+            for name in (plugins[pid] ?? []).sorted() where !installed.contains(where: { $0.name == name }) {
+                guard let plugin = catalog.first(where: { $0.id == name }) else {
+                    throw StoreError.invalid("所选插件 \(name) 不在官方目录中")
+                }
+                try await extensions.installPlugin(plugin, workspaceID: workspaceID, agentID: id)
+            }
+            if let source = skills[pid], !source.isEmpty {
+                try await extensions.importSkill(source, workspaceID: workspaceID, agentID: id)
+            }
+            if let selected = repositorySkills[pid], !selected.isEmpty {
+                try await extensions.installRepositorySkills(selected, workspaceID: workspaceID, agentID: id)
+                onRepositorySkillsInstalled(pid)
+            }
+        }
+        pendingSetupWorkspaceID = nil
+        forceOnboardingFromStep1 = false
+        showCreateWorkspace = false
+        await switchWorkspace(workspaceID)
+    }
+
+    func provisionWorktree(for root: ChatMessage) async throws {
+        guard let ws = activeWorkspace else { return }
+        _ = try await git.ensureThreadWorktree(workspace: ws, channelID: root.channelID, threadID: root.id, title: root.body)
+    }
+
+    func switchWorkspace(_ workspaceID: String) async {
+        guard deletingWorkspaceID != workspaceID, workspaces.contains(where: { $0.id == workspaceID }) else { return }
+        if activeWorkspaceID != workspaceID { agentUsages = [:] }
+        activeWorkspaceID = workspaceID
+        openThreadRoot = nil
+        highlightedMessageID = nil
+        threadReplies = []
+        quoteTarget = nil
+        do {
+            let loadedChannels = try await db.listChannels(workspaceID: workspaceID)
+            let loadedMembers = try await db.listMembers(workspaceID: workspaceID)
+            let loadedConfigs = try await db.listAgentConfigs(workspaceID: workspaceID)
+            let loadedMentions = try await db.listMentions(memberID: ChatDatabase.localHumanID, workspaceID: workspaceID)
+            guard activeWorkspaceID == workspaceID else { return }
+            channels = loadedChannels; members = loadedMembers; agentConfigs = loadedConfigs
+            mentions = loadedMentions
+            selectedAgentID = nil
+            if let general = channels.first(where: { $0.name == "general" }) ?? channels.first {
+                await selectChannel(general.id)
+            } else {
+                selectedChannelID = nil; channelMessages = []
+            }
+            await refreshAgentUsages(workspaceID: workspaceID)
+        } catch {
+            statusBanner = error.localizedDescription
+        }
+    }
+
+    func selectChannel(_ channelID: String) async {
+        selectedChannelID = channelID
+        openThreadRoot = nil
+        highlightedMessageID = nil
+        threadReplies = []
+        quoteTarget = nil
+        await loadChannelMessages(before: nil)
+    }
+
+    func loadChannelMessages(before: Int64?) async {
+        guard let chID = selectedChannelID else { return }
+        do {
+            let page = try await db.listMessages(channelID: chID, threadID: nil, before: before ?? Int64.max, limit: 50)
+            guard selectedChannelID == chID else { return }
+            if before == nil { channelMessages = page.messages }
+            else { channelMessages = page.messages + channelMessages }
+            channelHasMore = page.hasMore
+        } catch { statusBanner = error.localizedDescription }
+    }
+
+    func openThread(_ root: ChatMessage) async {
+        if openThreadRoot?.id != root.id {
+            threadReplies = []
+            threadHasMore = false
+        }
+        openThreadRoot = root
+        highlightedMessageID = nil
+        quoteTarget = nil
+        await loadThreadReplies(before: nil)
+        try? await db.markThreadMentionsRead(memberID: ChatDatabase.localHumanID, channelID: root.channelID, threadID: root.id)
+        if let wsID = activeWorkspaceID {
+            mentions = (try? await db.listMentions(memberID: ChatDatabase.localHumanID, workspaceID: wsID)) ?? mentions
+        }
+    }
+
+    func markAllMentionsRead() async {
+        guard let wsID = activeWorkspaceID else { return }
+        do {
+            try await db.markAllMentionsRead(memberID: ChatDatabase.localHumanID, workspaceID: wsID)
+            let loaded = try await db.listMentions(memberID: ChatDatabase.localHumanID, workspaceID: wsID)
+            if activeWorkspaceID == wsID { mentions = loaded }
+        } catch { statusBanner = error.localizedDescription }
+    }
+
+    func setMentionRead(_ item: MentionItem, read: Bool) async {
+        guard let wsID = activeWorkspaceID else { return }
+        do {
+            try await db.setMentionRead(memberID: ChatDatabase.localHumanID, workspaceID: wsID,
+                                        messageID: item.message.id, read: read)
+            let loaded = try await db.listMentions(memberID: ChatDatabase.localHumanID, workspaceID: wsID)
+            if activeWorkspaceID == wsID { mentions = loaded }
+        } catch { statusBanner = error.localizedDescription }
+    }
+
+    func updateMyDisplayName(_ name: String) async {
+        guard let wsID = activeWorkspaceID else { return }
+        do {
+            try await db.updateLocalHumanDisplayName(name)
+            members = try await db.listMembers(workspaceID: wsID)
+        } catch { statusBanner = error.localizedDescription }
+    }
+
+    func copyMessageLink(_ message: ChatMessage) {
+        guard let workspaceID = activeWorkspaceID else { return }
+        guard let url = ChatMessageLink(workspaceID: workspaceID, message: message).url else {
+            statusBanner = "无法生成话题链接"; return
+        }
+        NSPasteboard.general.clearContents()
+        if !NSPasteboard.general.setString(url.absoluteString, forType: .string) {
+            statusBanner = "无法复制消息链接"
+        }
+    }
+
+    func openDeepLink(_ url: URL) async {
+        guard hasBootstrapped else { pendingDeepLink = url; return }
+        guard let link = ChatMessageLink(url: url) else {
+            statusBanner = "话题链接无效或工作区不存在"; return
+        }
+        let (wsID, chID, rootID) = (link.workspaceID, link.channelID, link.threadID)
+        guard
+              workspaces.contains(where: { $0.id == wsID }) else {
+            statusBanner = "话题链接无效或工作区不存在"; return
+        }
+        if activeWorkspaceID != wsID { await switchWorkspace(wsID) }
+        guard channels.contains(where: { $0.id == chID }),
+              let root = try? await db.getMessage(id: rootID),
+              root.channelID == chID, root.threadID == nil else {
+            statusBanner = "此话题已删除或不属于该工作区"; return
+        }
+        activeTab = .chat
+        if selectedChannelID != chID { await selectChannel(chID) }
+        await openThread(root)
+        do {
+            let messageID = link.messageID
+            guard let target = try? await db.getMessage(id: messageID),
+                  target.channelID == chID, target.id == rootID || target.threadID == rootID else {
+                statusBanner = "此消息已删除或不属于该话题"; return
+            }
+            while threadHasMore, let first = threadReplies.first?.id, messageID < first {
+                let before = first
+                await loadThreadReplies(before: before)
+                guard threadReplies.first?.id != before else { break }
+            }
+            if target.id == rootID || threadReplies.contains(where: { $0.id == messageID }) {
+                highlightedMessageID = messageID
+            } else {
+                statusBanner = "未能定位此消息，请重试"
+            }
+        }
+    }
+
+    func loadThreadReplies(before: Int64?) async {
+        guard let root = openThreadRoot else { return }
+        do {
+            let page = try await db.listMessages(channelID: root.channelID, threadID: root.id, before: before ?? Int64.max, limit: 50)
+            guard openThreadRoot?.id == root.id else { return }
+            if before == nil { threadReplies = page.messages }
+            else { threadReplies = page.messages + threadReplies }
+            threadHasMore = page.hasMore
+        } catch { statusBanner = error.localizedDescription }
+    }
+
+    @discardableResult
+    func sendMessage(body: String, threadID: Int64?, replyToID: Int64?, attachments: [MessageAttachment]) async -> Bool {
+        guard let chID = selectedChannelID else { statusBanner = "未选择频道"; return false }
+        do {
+            let msg = try await db.postMessage(
+                channelID: chID, threadID: threadID, replyToID: replyToID,
+                authorID: ChatDatabase.localHumanID, body: body, attachments: attachments
+            )
+            quoteTarget = nil
+            if threadID == nil, let ws = activeWorkspace, ws.repoPath != nil {
+                Task { _ = try? await self.git.ensureThreadWorktree(workspace: ws, channelID: msg.channelID, threadID: msg.id, title: msg.body) }
+            }
+            Task { await supervisor.handleIncomingMessage(msg) }
+            return true
+        } catch { statusBanner = error.localizedDescription; return false }
+    }
+
+    func createChannel(name: String) async {
+        guard let wsID = activeWorkspaceID else { return }
+        do {
+            let ch = try await db.createChannel(workspaceID: wsID, name: name)
+            channels = try await db.listChannels(workspaceID: wsID)
+            await selectChannel(ch.id)
+        } catch { statusBanner = error.localizedDescription }
+    }
+
+    @discardableResult
+    func addAgent(presetID: String?, customRole: String = "", username: String, displayName: String, provider: CLIProviderKind, model: String, instruction: String) async -> String? {
+        guard let wsID = activeWorkspaceID else { return nil }
+        do {
+            let (member, _) = try await db.createAgent(
+                workspaceID: wsID, presetID: presetID, customRole: customRole, username: username,
+                displayName: displayName, provider: provider, model: model, instruction: instruction
+            )
+            members = try await db.listMembers(workspaceID: wsID)
+            agentConfigs = try await db.listAgentConfigs(workspaceID: wsID)
+            selectedAgentID = member.id
+            return member.id
+        } catch { statusBanner = error.localizedDescription; return nil }
+    }
+
+    func saveAgentConfig(_ config: AgentConfig) async {
+        do {
+            try await db.updateAgentConfig(config)
+            if let wsID = activeWorkspaceID { agentConfigs = try await db.listAgentConfigs(workspaceID: wsID) }
+        } catch { statusBanner = error.localizedDescription }
+    }
+
+    func copyAttachment(from sourceURL: URL) -> MessageAttachment? {
+        guard let wsID = activeWorkspaceID, deletingWorkspaceID != wsID else { return nil }
+        do {
+            try paths.ensureWorkspaceDirs(wsID)
+            let id = "att-\(UUID().uuidString.prefix(12).lowercased())"
+            let ext = sourceURL.pathExtension.isEmpty ? "bin" : sourceURL.pathExtension.lowercased()
+            let dest = paths.uploadsDir(wsID).appendingPathComponent("\(id).\(ext)")
+            try FileManager.default.copyItem(at: sourceURL, to: dest)
+            let size = (try? FileManager.default.attributesOfItem(atPath: dest.path)[.size] as? Int) ?? 0
+            let mime = ["png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg", "webp": "image/webp", "gif": "image/gif"][ext] ?? "application/octet-stream"
+            return MessageAttachment(id: id, name: sourceURL.lastPathComponent, mimeType: mime, size: size, localPath: dest.path)
+        } catch {
+            statusBanner = "附件复制失败：\(error.localizedDescription)"
+            return nil
+        }
+    }
+
+    func relaunchFullOnboarding() {
+        pendingSetupWorkspaceID = nil
+        forceOnboardingFromStep1 = true
+        showCreateWorkspace = true
+        onboardingGeneration += 1
+    }
+
+    func dismissOnboarding() {
+        forceOnboardingFromStep1 = false
+        showCreateWorkspace = false
+    }
+    func refreshCLIStatuses() async { cliStatuses = await cliManager.checkAll() }
+    func launchCLILogin(_ provider: CLIProviderKind) async { await cliManager.launchOfficialLogin(provider: provider) }
+
+    func revealInFinder(_ path: String) {
+        NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)])
+    }
+
+    private func startEventSubscription() {
+        eventTask?.cancel()
+        eventTask = Task { [weak self] in
+            guard let self else { return }
+            let stream = await self.db.subscribeEvents()
+            for await event in stream {
+                if Task.isCancelled { break }
+                await self.applyEvent(event)
+            }
+        }
+    }
+
+    private func applyEvent(_ event: StoredEvent) async {
+        guard event.workspaceID == nil || event.workspaceID == activeWorkspaceID else { return }
+        if event.type == "message.created",
+           let msg = SQLValue.decodeJSON(event.payloadJSON, as: ChatMessage?.self, fallback: nil) {
+            if msg.threadID == nil && msg.channelID == selectedChannelID {
+                if !channelMessages.contains(where: { $0.id == msg.id }) { channelMessages.append(msg) }
+            } else if let tid = msg.threadID {
+                if openThreadRoot?.id == tid && !threadReplies.contains(where: { $0.id == msg.id }) {
+                    threadReplies.append(msg)
+                }
+                if let updatedRoot = try? await db.getMessage(id: tid) {
+                    if let idx = channelMessages.firstIndex(where: { $0.id == tid }) { channelMessages[idx] = updatedRoot }
+                    if openThreadRoot?.id == tid { openThreadRoot = updatedRoot }
+                }
+            }
+            if let wsID = activeWorkspaceID, msg.mentions.contains(ChatDatabase.localHumanID) {
+                mentions = (try? await db.listMentions(memberID: ChatDatabase.localHumanID, workspaceID: wsID)) ?? mentions
+            }
+        } else if event.type == "agent.usage", let wsID = event.workspaceID {
+            await refreshAgentUsages(workspaceID: wsID)
+        } else if event.type == "thread.worktree_updated",
+                  let wt = SQLValue.decodeJSON(event.payloadJSON, as: ThreadWorktree?.self, fallback: nil) {
+            if let idx = channelMessages.firstIndex(where: { $0.id == wt.threadID }) { channelMessages[idx].worktree = wt }
+            if openThreadRoot?.id == wt.threadID { openThreadRoot?.worktree = wt }
+            if let prURL = wt.prURL, !prURL.isEmpty {
+                await supervisor.resetThreadStreak(wt.threadID)
+            }
+        }
+    }
+
+    private func refreshAgentUsages(workspaceID: String) async {
+        do {
+            let summaries = try await db.usageSummaries(workspaceID: workspaceID)
+            if activeWorkspaceID == workspaceID { agentUsages = summaries }
+        } catch {
+            if activeWorkspaceID == workspaceID { statusBanner = "读取 Agent 用量失败：\(error.localizedDescription)" }
+        }
+    }
+}

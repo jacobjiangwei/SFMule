@@ -1,0 +1,78 @@
+name: Release macOS
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-macos
+  cancel-in-progress: false
+
+jobs:
+  sign:
+    if: github.repository == 'jacobjiangwei/SFMule' && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch
+    runs-on: xcode-27
+    timeout-minutes: 75
+    environment: release
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+    outputs:
+      tag: ${{ steps.sign.outputs.tag }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - name: Check Xcode
+        run: xcodebuild -version
+      - name: Build unsigned App
+        run: bash scripts/build-release.sh "$RUNNER_TEMP/sfmule-build"
+      - name: Sign, notarize and staple the DMG
+        id: sign
+        env:
+          DEVELOPER_ID_P12_BASE64: ${{ secrets.DEVELOPER_ID_P12_BASE64 }}
+          DEVELOPER_ID_P12_PASSWORD: ${{ secrets.DEVELOPER_ID_P12_PASSWORD }}
+          ASC_KEY_BASE64: ${{ secrets.ASC_KEY_BASE64 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: bash scripts/sign-release.sh "$RUNNER_TEMP/sfmule-build/stage" "$RUNNER_TEMP/sfmule-release"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: notarized-dmg
+          path: |
+            ${{ runner.temp }}/sfmule-release/SFMule.dmg
+            ${{ runner.temp }}/sfmule-release/SFMule.dmg.sha256
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+
+  publish:
+    needs: sign
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: notarized-dmg
+          path: release
+      - name: Publish the verified release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.sign.outputs.tag }}
+        run: |
+          set -euo pipefail
+          (cd release && sha256sum --check SFMule.dmg.sha256)
+          if ! gh api --silent "repos/$GITHUB_REPOSITORY/git/refs" \
+              -f ref="refs/tags/$TAG" -f sha="$GITHUB_SHA"; then
+            sha="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" \
+              --jq '.object | select(.type == "commit") | .sha')"
+            if [[ "$sha" != "$GITHUB_SHA" ]]; then
+              echo "Release tag already points to another revision: $TAG" >&2
+              exit 1
+            fi
+          fi
+          gh release create "$TAG" release/SFMule.dmg release/SFMule.dmg.sha256 \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --title "SFMule $TAG" --generate-notes --latest

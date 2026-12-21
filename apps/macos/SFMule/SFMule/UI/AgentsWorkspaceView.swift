@@ -1,0 +1,360 @@
+import SwiftUI
+
+private enum AgentDetailTab: String, CaseIterable {
+    case logs = "实时活动"
+    case usage = "用量与投入"
+    case config = "配置与指令"
+}
+
+struct AgentsWorkspaceView: View {
+    @Bindable var store: AppStore
+    @State private var detailTab: AgentDetailTab = .logs
+    @State private var selectedModelOption = AgentModelCatalog.defaultModel
+    @State private var customModelDraft = ""
+    @State private var instructionDraft = ""
+    @State private var providerDraft: CLIProviderKind = .copilot
+    @State private var enabledDraft = true
+    @State private var selectedPlugins: Set<String> = []
+    @State private var mcpChoices: [String] = []
+    @State private var enabledMcpDraft: Set<String> = []
+    @State private var disabledToolsDraft: Set<String> = []
+    @State private var mcpError = ""
+    @State private var skillSource = ""
+
+    private var selectedMember: Member? {
+        guard let id = store.selectedAgentID else { return nil }
+        return store.agents.first(where: { $0.id == id })
+    }
+
+    private var selectedConfig: AgentConfig? {
+        selectedMember.flatMap { m in store.agentConfigs.first(where: { $0.memberID == m.id }) }
+    }
+
+    var body: some View {
+        if let member = selectedMember, let config = selectedConfig, let wsID = store.activeWorkspaceID {
+            detailPage(member: member, config: config, wsID: wsID)
+        } else {
+            rosterPage
+        }
+    }
+
+    private var rosterPage: some View {
+        let totalTokens = store.agentUsages.values.reduce(0) { $0 + $1.totalTokens }
+        let records = store.agentUsages.values.reduce(0) { $0 + $1.recordCount }
+        let totalCredits = store.agentUsages.values.reduce(0.0) { $0 + $1.credits }
+        let unknownCredits = store.agentUsages.values.reduce(0) { $0 + $1.unknownCreditRecords }
+        return VStack(spacing: 0) {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Agents（\(store.agents.count)）").font(.headline)
+                    Text(records == 0 ? "尚无已上报用量 · 点击任意 Agent 查看操作时间线与明细"
+                        : "已记录：\(UsageFormat.tokens(totalTokens)) tokens · \(UsageFormat.reportedCredits(totalCredits, records: records, unknown: unknownCredits)) credits")
+                        .font(InterfaceTypography.secondary).foregroundStyle(.secondary)
+                }
+                Spacer()
+                Button { store.showAddAgent = true } label: {
+                    Label("添加 Agent", systemImage: "plus")
+                }
+                .buttonStyle(.borderedProminent).controlSize(.small)
+            }
+            .padding(.horizontal, 16).padding(.vertical, 10)
+            .background(Color(red: 0.12, green: 0.13, blue: 0.16))
+            Divider().overlay(Color.white.opacity(0.08))
+
+            if store.agents.isEmpty {
+                VStack(spacing: 10) {
+                    Text("当前工作区还没有 Agent").font(.headline)
+                    Button("添加第一个 Agent") { store.showAddAgent = true }.buttonStyle(.borderedProminent)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                ScrollView {
+                    LazyVStack(spacing: 8) {
+                        ForEach(store.agents) { agent in
+                            let cfg = store.agentConfigs.first(where: { $0.memberID == agent.id })
+                            let live = store.agentStates[agent.id] ?? AgentLiveState()
+                            let usage = store.agentUsages[agent.id] ?? AgentUsageSummary()
+                            Button {
+                                detailTab = .logs
+                                store.selectedAgentID = agent.id
+                            } label: {
+                                VStack(alignment: .leading, spacing: 10) {
+                                    HStack(alignment: .top, spacing: 12) {
+                                        ZStack(alignment: .bottomTrailing) {
+                                            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                                .fill(Color.purple.opacity(0.55)).frame(width: 40, height: 40)
+                                            Text(String(agent.displayName.prefix(1)).uppercased())
+                                                .font(.headline).foregroundStyle(.white)
+                                            Circle().fill(statusColor(live.status)).frame(width: 10, height: 10)
+                                                .overlay(Circle().stroke(Color(red: 0.10, green: 0.11, blue: 0.13), lineWidth: 2))
+                                                .offset(x: 2, y: 2)
+                                        }
+                                        VStack(alignment: .leading, spacing: 3) {
+                                            HStack(spacing: 6) {
+                                                Text(agent.displayName).font(InterfaceTypography.primary.weight(.semibold))
+                                                Text(agent.role).font(InterfaceTypography.metadata).padding(.horizontal, 6).padding(.vertical, 1)
+                                                    .background(Color.purple.opacity(0.24), in: Capsule())
+                                            }
+                                            Text("@\(agent.username)\(cfg.map { " · \($0.model)" } ?? "")")
+                                                .font(InterfaceTypography.metadata.monospaced()).foregroundStyle(.secondary).lineLimit(1)
+                                            Text(live.status == .working ? live.activity : agent.bio)
+                                                .font(InterfaceTypography.secondary).foregroundStyle(.secondary).lineLimit(2)
+                                        }
+                                        Spacer(minLength: 0)
+                                        Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
+                                    }
+                                    HStack(spacing: 10) {
+                                        usageChip("Tokens", UsageFormat.reportedTokens(usage.totalTokens, usage), .cyan)
+                                        usageChip("Cache", UsageFormat.reportedTokens(usage.cacheReadTokens, usage), .mint)
+                                        usageChip("Credits", UsageFormat.reportedCredits(usage), .orange)
+                                        usageChip("调用", UsageFormat.reportedCalls(usage), .secondary)
+                                    }
+                                }
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(12)
+                                .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.white.opacity(0.07)))
+                            }
+                            .buttonStyle(InteractiveRowStyle(baseOpacity: 0.05, cornerRadius: 10))
+                        }
+                    }
+                    .padding(16)
+                }
+            }
+        }
+    }
+
+    private func detailPage(member: Member, config: AgentConfig, wsID: String) -> some View {
+        let live = store.agentStates[member.id] ?? AgentLiveState()
+        let usage = store.agentUsages[member.id] ?? AgentUsageSummary()
+        return VStack(spacing: 0) {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 8) {
+                    Button { store.selectedAgentID = nil } label: {
+                        Label("全部 Agents", systemImage: "chevron.left")
+                    }.buttonStyle(.bordered).controlSize(.small).fixedSize()
+                    Spacer(minLength: 8)
+                    Button("目录") {
+                        store.revealInFinder(store.paths.agentHomeDir(wsID, agentID: member.id).path)
+                    }.buttonStyle(.bordered).controlSize(.small).fixedSize()
+                    if live.status == .working {
+                        Button("停止回合", role: .destructive) {
+                            Task { await store.stopAgent(member.id) }
+                        }.buttonStyle(.bordered).controlSize(.small).fixedSize()
+                    }
+                }
+
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 12) {
+                        agentIdentity(member)
+                        Spacer(minLength: 0)
+                        quickModelPicker(config)
+                    }.fixedSize(horizontal: true, vertical: false)
+                    VStack(alignment: .leading, spacing: 6) {
+                        agentIdentity(member)
+                        quickModelPicker(config)
+                    }
+                }
+
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 10) {
+                        activityLabel(live)
+                        usageLabel(usage)
+                    }.fixedSize(horizontal: true, vertical: false)
+                    VStack(alignment: .leading, spacing: 4) {
+                        activityLabel(live)
+                        usageLabel(usage)
+                    }
+                }
+            }
+            .padding(.horizontal, 16).padding(.vertical, 10)
+            .background(Color(red: 0.12, green: 0.13, blue: 0.16))
+            Divider().overlay(Color.white.opacity(0.08))
+
+            HStack {
+                Picker("Agent 详情", selection: $detailTab) {
+                    ForEach(AgentDetailTab.allCases, id: \.self) { t in Text(t.rawValue).tag(t) }
+                }
+                .labelsHidden().pickerStyle(.segmented).frame(width: 300)
+                Spacer()
+            }
+            .padding(.horizontal, 16).padding(.vertical, 8)
+
+            Group {
+                switch detailTab {
+                case .logs:
+                    AgentFileLogView(store: store, workspaceID: wsID, agentID: member.id)
+                        .id("\(wsID):\(member.id)")
+                case .usage:
+                    AgentUsagePanelView(store: store, workspaceID: wsID, agentID: member.id)
+                        .id(member.id)
+                case .config:
+                    configPane(config: config)
+                }
+            }
+            .padding(.horizontal, 16).padding(.bottom, 14)
+        }
+        .onAppear { syncDraft(config) }
+        .onChange(of: config) { _, next in syncDraft(next) }
+        .task(id: member.id) { await refreshMCPServers(workspaceID: wsID, agentID: member.id) }
+    }
+
+    private func agentIdentity(_ member: Member) -> some View {
+        HStack(spacing: 7) {
+            Text(member.displayName).font(.headline).lineLimit(1).layoutPriority(1)
+                .help(member.displayName)
+            Text(member.role).font(InterfaceTypography.metadata).lineLimit(1).padding(.horizontal, 6).padding(.vertical, 1)
+                .background(Color.purple.opacity(0.25), in: Capsule()).help(member.role)
+            Text("@\(member.username)").font(InterfaceTypography.metadata.monospaced()).foregroundStyle(.secondary)
+                .lineLimit(1).help("@\(member.username)")
+        }
+    }
+
+    private func quickModelPicker(_ config: AgentConfig) -> some View {
+        Picker("模型", selection: $selectedModelOption) {
+            ForEach(AgentModelCatalog.copilotOptions) { opt in Text(opt.id).tag(opt.id) }
+            if !AgentModelCatalog.contains(config.model) {
+                Text(config.model).tag(AgentModelCatalog.customSentinel)
+            }
+        }
+        .labelsHidden().frame(width: 150)
+        .onChange(of: selectedModelOption) { _, next in
+            guard next != AgentModelCatalog.customSentinel, next != config.model else { return }
+            var updated = config; updated.model = next
+            Task { await store.saveAgentConfig(updated) }
+        }
+    }
+
+    private func activityLabel(_ live: AgentLiveState) -> some View {
+        Label(live.activity, systemImage: "circle.fill")
+            .font(InterfaceTypography.secondary).foregroundStyle(statusColor(live.status)).lineLimit(1).help(live.activity)
+    }
+
+    private func usageLabel(_ usage: AgentUsageSummary) -> some View {
+        Text(usage.recordCount == 0 ? "尚无已上报用量"
+            : "In \(UsageFormat.tokens(usage.inputTokens)) / Out \(UsageFormat.tokens(usage.outputTokens)) · Credits \(UsageFormat.reportedCredits(usage))（\(UsageFormat.reportedCalls(usage)) 次）")
+            .font(InterfaceTypography.secondary.monospaced()).foregroundStyle(.secondary).lineLimit(1)
+    }
+
+    private func configPane(config: AgentConfig) -> some View {
+        ScrollView {
+        VStack(alignment: .leading, spacing: 12) {
+            LabeledContent("CLI 引擎") {
+                Picker("CLI 引擎", selection: $providerDraft) {
+                    ForEach(CLIProviderKind.allCases) { p in
+                        Text(p.isSupportedInV1 ? p.displayName : "\(p.displayName)（下阶段）").tag(p)
+                    }
+                }.labelsHidden().frame(maxWidth: 280)
+            }
+            LabeledContent("模型") {
+                Picker("模型", selection: $selectedModelOption) {
+                    ForEach(AgentModelCatalog.copilotOptions) { opt in Text(opt.label).tag(opt.id) }
+                    Divider()
+                    Text("自定义模型 ID…").tag(AgentModelCatalog.customSentinel)
+                }.labelsHidden().frame(maxWidth: 280)
+            }
+            HStack(spacing: 12) {
+                Toggle("启用", isOn: $enabledDraft).toggleStyle(.switch).fixedSize()
+                Spacer()
+                Button("保存配置") {
+                    var updated = config
+                    updated.provider = providerDraft
+                    updated.model = selectedModelOption == AgentModelCatalog.customSentinel
+                        ? (customModelDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? AgentModelCatalog.defaultModel : customModelDraft.trimmingCharacters(in: .whitespacesAndNewlines))
+                        : selectedModelOption
+                    updated.systemInstruction = instructionDraft
+                    updated.enabledMcpServers = enabledMcpDraft.sorted()
+                    updated.disabledTools = disabledToolsDraft.sorted()
+                    updated.enabled = enabledDraft
+                    Task { await store.saveAgentConfig(updated) }
+                }.buttonStyle(.borderedProminent).controlSize(.small).fixedSize()
+            }
+            if selectedModelOption == AgentModelCatalog.customSentinel {
+                TextField("输入自定义模型 ID", text: $customModelDraft).textFieldStyle(.roundedBorder).frame(maxWidth: 280)
+            }
+            Text("系统指令").font(InterfaceTypography.secondary.weight(.semibold)).foregroundStyle(.secondary)
+            TextEditor(text: $instructionDraft)
+                .font(InterfaceTypography.primary).scrollContentBackground(.hidden).padding(8)
+                .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
+                .frame(height: 130)
+            AgentExtensionsPicker(
+                store: store, agentID: config.memberID,
+                selectedPlugins: $selectedPlugins, skillSource: $skillSource
+            )
+            HStack {
+                Text("MCP 服务 · 当前 Agent 独立启用").font(.callout.bold())
+                Spacer()
+                Button("刷新列表") {
+                    if let wsID = store.activeWorkspaceID {
+                        Task { await refreshMCPServers(workspaceID: wsID, agentID: config.memberID) }
+                    }
+                }.buttonStyle(.borderless)
+            }
+            Text("仅启用选中的外部/内置 MCP；SFMule 群聊桥接始终可用。切换后保存配置，下个回合生效。")
+                .font(InterfaceTypography.secondary).foregroundStyle(.secondary)
+            ForEach(mcpChoices, id: \.self) { name in
+                Toggle(name, isOn: Binding(
+                    get: { enabledMcpDraft.contains(name) },
+                    set: { on in
+                        if on { enabledMcpDraft.insert(name) }
+                        else { enabledMcpDraft.remove(name) }
+                    }
+                )).toggleStyle(.switch).font(InterfaceTypography.secondary)
+            }
+            if !mcpError.isEmpty { Text(mcpError).font(.caption).foregroundStyle(.red) }
+            Text("常用 CLI 工具 · 当前 Agent 独立启用").font(.callout.bold())
+            Text("关闭后模型不再看到该工具；已开启的工具仍受安全确认模式逐项审批。")
+                .font(InterfaceTypography.secondary).foregroundStyle(.secondary)
+            ForEach(AgentToolCatalog.builtins, id: \.id) { tool in
+                Toggle("\(tool.label)（\(tool.id)）", isOn: Binding(
+                    get: { !disabledToolsDraft.contains(tool.id) },
+                    set: { on in
+                        if on { disabledToolsDraft.remove(tool.id) }
+                        else { disabledToolsDraft.insert(tool.id) }
+                    }
+                )).toggleStyle(.switch).font(InterfaceTypography.secondary)
+            }
+            Spacer()
+        }
+        }
+    }
+
+    private func usageChip(_ label: String, _ value: String, _ color: Color) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(value).font(InterfaceTypography.secondary.monospaced().bold()).foregroundStyle(color)
+            Text(label).font(InterfaceTypography.metadata).foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func statusColor(_ status: AgentRunStatus) -> Color {
+        switch status {
+        case .online: return .green
+        case .working: return .orange
+        case .recovering: return .yellow
+        case .error: return .red
+        case .offline: return .gray.opacity(0.6)
+        }
+    }
+
+    private func syncDraft(_ config: AgentConfig) {
+        providerDraft = config.provider
+        if AgentModelCatalog.contains(config.model) {
+            selectedModelOption = config.model; customModelDraft = ""
+        } else {
+            selectedModelOption = AgentModelCatalog.customSentinel; customModelDraft = config.model
+        }
+        instructionDraft = config.systemInstruction
+        enabledMcpDraft = Set(config.enabledMcpServers)
+        disabledToolsDraft = Set(config.disabledTools)
+        enabledDraft = config.enabled
+    }
+
+    private func refreshMCPServers(workspaceID: String, agentID: String) async {
+        do {
+            mcpChoices = try await AgentExtensions(paths: store.paths).availableMCPServers(
+                workspaceID: workspaceID, agentID: agentID
+            )
+            mcpError = ""
+        } catch { mcpError = error.localizedDescription }
+    }
+}
