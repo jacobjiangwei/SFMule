@@ -64,14 +64,35 @@ nonisolated enum ShellRunner {
             let timer = DispatchSource.makeTimerSource(queue: .global())
             timer.schedule(deadline: .now() + timeoutSeconds)
             timer.setEventHandler { if proc.isRunning { proc.terminate() } }
+
+            let ioGroup = DispatchGroup()
+            let outBox = PipeDataBox(maxBytes: 8_000_000)
+            let errBox = PipeDataBox(maxBytes: 2_000_000)
+
+            func drain(_ handle: FileHandle, into box: PipeDataBox) {
+                ioGroup.enter()
+                DispatchQueue.global(qos: .userInitiated).async {
+                    defer { ioGroup.leave() }
+                    while true {
+                        let chunk = handle.availableData
+                        if chunk.isEmpty { break }
+                        box.append(chunk)
+                    }
+                }
+            }
+
             proc.terminationHandler = { p in
                 timer.cancel()
-                let out = String(data: outPipe.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
-                let err = String(data: errPipe.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
-                cont.resume(returning: CommandOutput(exitCode: p.terminationStatus, stdout: out, stderr: err))
+                ioGroup.notify(queue: .global(qos: .userInitiated)) {
+                    let out = String(data: outBox.take(), encoding: .utf8) ?? ""
+                    let err = String(data: errBox.take(), encoding: .utf8) ?? ""
+                    cont.resume(returning: CommandOutput(exitCode: p.terminationStatus, stdout: out, stderr: err))
+                }
             }
             do {
                 try proc.run()
+                drain(outPipe.fileHandleForReading, into: outBox)
+                drain(errPipe.fileHandleForReading, into: errBox)
                 timer.resume()
             } catch {
                 timer.cancel()
@@ -169,5 +190,25 @@ private nonisolated final class StreamLineCollector: @unchecked Sendable {
             buf.removeAll()
         }
         return lines
+    }
+}
+
+private nonisolated final class PipeDataBox: @unchecked Sendable {
+    private let lock = NSLock()
+    private let maxBytes: Int
+    private var data = Data()
+
+    init(maxBytes: Int) { self.maxBytes = maxBytes }
+
+    func append(_ chunk: Data) {
+        lock.lock(); defer { lock.unlock() }
+        guard data.count < maxBytes else { return }
+        let remaining = maxBytes - data.count
+        data.append(chunk.prefix(remaining))
+    }
+
+    func take() -> Data {
+        lock.lock(); defer { lock.unlock() }
+        return data
     }
 }

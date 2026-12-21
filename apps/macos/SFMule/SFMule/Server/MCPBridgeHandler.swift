@@ -37,7 +37,10 @@ actor MCPBridgeHandler {
                 "serverInfo": ["name": "sfmule-local", "version": "0.1.0"],
             ]))
         case "tools/list":
-            return (200, rpcResult(id: id!, result: ["tools": Self.toolDefinitions()]))
+            let wsID = headers["x-sfmule-workspace-id"] ?? query["workspaceId"] ?? ""
+            let ws = wsID.isEmpty ? nil : (try? await db.listWorkspaces().first(where: { $0.id == wsID }))
+            let includePRTools = ws?.usesWorktrees ?? true
+            return (200, rpcResult(id: id!, result: ["tools": Self.toolDefinitions(includePRTools: includePRTools)]))
         case "tools/call":
             let name = params["name"] as? String ?? ""
             let args = params["arguments"] as? [String: Any] ?? [:]
@@ -133,6 +136,16 @@ actor MCPBridgeHandler {
                 let body = (args["body"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
                 let images = try await imageAttachments(args["imagePaths"] as? [String] ?? [], workspaceID: workspaceID, agentID: agentID, threadID: tid)
                 guard !body.isEmpty || !images.isEmpty else { throw StoreError.invalid("回复内容或图片不能为空") }
+                if members.contains(where: { $0.id == agentID && $0.role.lowercased() == "qa" }),
+                   DeliveryGateEngine.isSignOffText(body),
+                   images.isEmpty,
+                   let ws = try await db.listWorkspaces().first(where: { $0.id == workspaceID }),
+                   let scope = await resolveWorkingDirectory(workspace: ws, threadID: tid) {
+                    let diff = await WorkspaceDiffEngine.inspect(directory: scope.dir, baseBranch: scope.baseBranch)
+                    let history = try await db.listMessages(channelID: ch, threadID: tid, limit: 80).messages
+                    let gate = DeliveryGateEngine.evaluateQASignOff(diff: diff, messages: history, qaAgentID: agentID)
+                    if !gate.passed { throw StoreError.invalid(gate.reason) }
+                }
                 let msg = try await db.postMessage(channelID: ch, threadID: tid, replyToID: tid, authorID: agentID, body: body, attachments: images)
                 onMessagePosted?(msg)
                 return ["ok": true, "messageId": msg.id, "threadId": tid]
@@ -140,6 +153,23 @@ actor MCPBridgeHandler {
                 let workspaces = try await db.listWorkspaces()
                 guard let ws = workspaces.first(where: { $0.id == workspaceID }) else {
                     throw StoreError.invalid("工作区不存在")
+                }
+                let scope = await resolveWorkingDirectory(workspace: ws, threadID: currentThreadID)
+                let stack = scope.map { WorkspaceStackDetector.detect(at: $0.dir) }
+                let diff = if let scope { await WorkspaceDiffEngine.inspect(directory: scope.dir, baseBranch: scope.baseBranch) } else { nil as WorkspaceDiffSnapshot? }
+                if ws.isLocalFolder {
+                    return [
+                        "ok": true, "workspaceId": workspaceID, "name": ws.name,
+                        "mode": ws.mode.rawValue, "usesWorktrees": false,
+                        "workingDirectory": ws.workingDirectoryPath ?? "",
+                        "repoPath": ws.repoPath ?? "", "defaultBranch": "",
+                        "stack": stack?.displayName ?? "",
+                        "suggestedBuildCommand": stack?.suggestedBuildCommand ?? "",
+                        "changedFileCount": diff?.files.count ?? 0,
+                        "changedUIFiles": diff?.uiFiles.map(\.path) ?? [],
+                        "activeWipCount": 0, "openPrCount": 0, "threads": [],
+                        "note": "当前为本地目录模式（无 Worktree/PR），全员共享同一目录，不自动 git commit/push。",
+                    ]
                 }
                 let board = try await db.listWorktrees(workspaceID: workspaceID)
                 var threadSummaries: [[String: Any]] = []
@@ -154,12 +184,60 @@ actor MCPBridgeHandler {
                         "prState": item.prState ?? "",
                     ])
                 }
-                return ["ok": true, "workspaceId": workspaceID, "name": ws.name, "repoPath": ws.repoPath ?? "",
+                return ["ok": true, "workspaceId": workspaceID, "name": ws.name,
+                        "mode": ws.mode.rawValue, "usesWorktrees": ws.usesWorktrees,
+                        "workingDirectory": scope?.dir ?? ws.workingDirectoryPath ?? "",
+                        "repoPath": ws.repoPath ?? "",
                         "defaultBranch": ws.defaultBranch,
+                        "stack": stack?.displayName ?? "",
+                        "suggestedBuildCommand": stack?.suggestedBuildCommand ?? "",
+                        "changedFileCount": diff?.files.count ?? 0,
+                        "changedUIFiles": diff?.uiFiles.map(\.path) ?? [],
                         "activeWipCount": board.filter { $0.prState != "MERGED" && $0.status == "ready" }.count,
                         "openPrCount": board.filter { $0.prState == "OPEN" }.count,
                         "threads": threadSummaries]
+            case "workspace_get_diff":
+                guard let ws = try await db.listWorkspaces().first(where: { $0.id == workspaceID }),
+                      let scope = await resolveWorkingDirectory(workspace: ws, threadID: currentThreadID) else {
+                    throw StoreError.invalid("当前工作区无可用目录")
+                }
+                let diff = await WorkspaceDiffEngine.inspect(directory: scope.dir, baseBranch: scope.baseBranch)
+                if let target = (args["filePath"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines), !target.isEmpty {
+                    guard let file = diff.files.first(where: { $0.path == target }) else {
+                        throw StoreError.invalid("未在改动列表中找到文件：\(target)")
+                    }
+                    let lines = await WorkspaceDiffEngine.fileDiffLines(directory: scope.dir, file: file, baseBranch: scope.baseBranch, resolvedDiffRef: diff.resolvedDiffRef)
+                    let rendered = lines.prefix(400).map { line -> String in
+                        let prefix = line.kind == .added ? "+" : (line.kind == .removed ? "-" : (line.kind == .context ? " " : ""))
+                        return "\(prefix)\(line.text)"
+                    }.joined(separator: "\n")
+                    return ["ok": true, "filePath": file.path, "status": file.status.rawValue,
+                            "isUIFile": file.isUIFile, "additions": file.additions, "deletions": file.deletions,
+                            "truncated": lines.count > 400, "diff": rendered]
+                }
+                let redFlags = await DeliveryGateEngine.scanDiffRedFlags(directory: scope.dir, files: diff.files, baseBranch: scope.baseBranch, resolvedDiffRef: diff.resolvedDiffRef)
+                return [
+                    "ok": true, "isGitRepository": diff.isGitRepository, "branch": diff.branch,
+                    "totalAdditions": diff.totalAdditions, "totalDeletions": diff.totalDeletions,
+                    "uiFileCount": diff.uiFiles.count, "redFlags": redFlags,
+                    "files": diff.files.map { [
+                        "path": $0.path, "status": $0.status.rawValue,
+                        "additions": $0.additions, "deletions": $0.deletions, "isUIFile": $0.isUIFile,
+                    ] },
+                ]
+            case "workspace_run_build_check":
+                guard let ws = try await db.listWorkspaces().first(where: { $0.id == workspaceID }),
+                      let scope = await resolveWorkingDirectory(workspace: ws, threadID: currentThreadID) else {
+                    throw StoreError.invalid("当前工作区无可用目录")
+                }
+                let res = await DeliveryGateEngine.runBuildCheck(directory: scope.dir, customCommand: args["command"] as? String)
+                return ["ok": res.passed, "passed": res.passed, "command": res.command,
+                        "exitCode": Int(res.exitCode), "summary": res.summary, "outputTail": res.outputTail]
             case "workspace_submit_pr":
+                guard let ws = try await db.listWorkspaces().first(where: { $0.id == workspaceID }),
+                      ws.usesWorktrees else {
+                    throw StoreError.invalid("当前工作区为本地目录模式（无 Worktree），不支持提交或合入 PR；请直接在本地目录修改并验证。")
+                }
                 guard permissionMode == .allowAll else {
                     throw StoreError.invalid("安全确认模式下请主人在 Thread 面板手动确认推送并创建 PR")
                 }
@@ -174,9 +252,12 @@ actor MCPBridgeHandler {
                 onWorktreeMilestone?(currentThreadID)
                 return ["ok": true, "prNumber": updated.prNumber ?? 0, "prUrl": updated.prURL ?? ""]
             case "workspace_merge_pr":
+                guard let ws = try await db.listWorkspaces().first(where: { $0.id == workspaceID }),
+                      ws.usesWorktrees else {
+                    throw StoreError.invalid("当前工作区为本地目录模式（无 Worktree），不支持提交或合入 PR；请直接在本地目录修改并验证。")
+                }
                 guard (args["qaVerdict"] as? String) == "SIGN-OFF" else { throw StoreError.invalid("仅接受 QA SIGN-OFF 合入") }
-                guard let wt = try await db.getWorktree(threadID: currentThreadID), wt.workspaceID == workspaceID,
-                      let ws = try await db.listWorkspaces().first(where: { $0.id == workspaceID }) else {
+                guard let wt = try await db.getWorktree(threadID: currentThreadID), wt.workspaceID == workspaceID else {
                     throw StoreError.invalid("当前 Thread 尚无关联 PR")
                 }
                 guard permissionMode == .allowAll else {
@@ -185,6 +266,10 @@ actor MCPBridgeHandler {
                 guard members.contains(where: { $0.id == agentID && $0.role.lowercased() == "qa" }) else {
                     throw StoreError.invalid("仅 QA 可发起自动合入")
                 }
+                let diff = await WorkspaceDiffEngine.inspect(directory: wt.worktreePath, baseBranch: wt.baseBranch)
+                let history = try await db.listMessages(channelID: wt.channelID, threadID: wt.threadID, limit: 80).messages
+                let gate = DeliveryGateEngine.evaluateQASignOff(diff: diff, messages: history, qaAgentID: agentID)
+                guard gate.passed else { throw StoreError.invalid(gate.reason) }
                 let (merged, warning) = try await git.mergeSignedOffPR(worktree: wt, workspace: ws)
                 onWorktreeMilestone?(currentThreadID)
                 return ["ok": true, "prUrl": merged.prURL ?? "", "warning": warning ?? ""]
@@ -196,6 +281,19 @@ actor MCPBridgeHandler {
         }
     }
 
+    private func resolveWorkingDirectory(workspace: Workspace, threadID: Int64) async -> (dir: String, baseBranch: String)? {
+        if workspace.usesWorktrees {
+            if threadID > 0, let wt = try? await db.getWorktree(threadID: threadID),
+               wt.workspaceID == workspace.id, wt.status == "ready" {
+                return (wt.worktreePath, wt.baseBranch)
+            }
+            if let repo = workspace.repoPath, !repo.isEmpty { return (repo, workspace.defaultBranch) }
+            return nil
+        }
+        if let dir = workspace.workingDirectoryPath, !dir.isEmpty { return (dir, "") }
+        return nil
+    }
+
     private func imageAttachments(_ imagePaths: [String], workspaceID: String, agentID: String, threadID: Int64) async throws -> [MessageAttachment] {
         guard !imagePaths.isEmpty else { return [] }
         guard imagePaths.count <= 6 else { throw StoreError.invalid("单条回复最多附 6 张图片") }
@@ -203,12 +301,17 @@ actor MCPBridgeHandler {
         let home = paths.agentHomeDir(workspaceID, agentID: agentID).resolvingSymlinksInPath()
         let worktree = try await db.getWorktree(threadID: threadID)
         let threadDir = worktree.flatMap { $0.workspaceID == workspaceID ? URL(fileURLWithPath: $0.worktreePath).resolvingSymlinksInPath() : nil }
-        let allowed = [home, threadDir].compactMap { $0 }
+        let ws = try await db.listWorkspaces().first(where: { $0.id == workspaceID })
+        let localDir = ws.flatMap { $0.isLocalFolder ? $0.workingDirectoryPath : nil }
+            .map { URL(fileURLWithPath: $0).resolvingSymlinksInPath() }
+        let baseDir = threadDir ?? localDir ?? home
+        let allowed = [home, threadDir, localDir].compactMap { $0 }
         let uploads = paths.uploadsDir(workspaceID)
+        try fm.createDirectory(at: uploads, withIntermediateDirectories: true)
         return try imagePaths.map { raw in
-            let source = (raw.hasPrefix("/") ? URL(fileURLWithPath: raw) : (threadDir ?? home).appendingPathComponent(raw)).standardizedFileURL.resolvingSymlinksInPath()
+            let source = (raw.hasPrefix("/") ? URL(fileURLWithPath: raw) : baseDir.appendingPathComponent(raw)).standardizedFileURL.resolvingSymlinksInPath()
             guard allowed.contains(where: { source.path.hasPrefix($0.path + "/") }) else {
-                throw StoreError.invalid("图片不在当前 Agent 或 Thread 工作目录内")
+                throw StoreError.invalid("图片不在当前 Agent 或工作区目录内")
             }
             let ext = source.pathExtension.lowercased()
             guard let mime = ["png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg", "webp": "image/webp"][ext],
@@ -224,17 +327,22 @@ actor MCPBridgeHandler {
     private func rpcResult(id: Any, result: [String: Any]) -> Data { jsonData(["jsonrpc": "2.0", "id": id, "result": result]) }
     private func jsonData(_ obj: [String: Any]) -> Data { (try? JSONSerialization.data(withJSONObject: obj)) ?? Data("{}".utf8) }
 
-    static func toolDefinitions() -> [[String: Any]] {
-        [
+    static func toolDefinitions(includePRTools: Bool = true) -> [[String: Any]] {
+        var tools: [[String: Any]] = [
             ["name": "chat_get_team_setup", "description": "查询当前 SFMule 工作区的频道列表与成员/Agent 名录", "inputSchema": ["type": "object", "properties": [:]]],
             ["name": "chat_pull_channel_messages", "description": "拉取频道主时间线的话题列表", "inputSchema": ["type": "object", "properties": ["channelId": ["type": "string"]]]],
             ["name": "chat_pull_thread_messages", "description": "拉取指定 Thread 的根消息和历史回复", "inputSchema": ["type": "object", "required": ["threadId"], "properties": ["channelId": ["type": "string"], "threadId": ["type": "integer"]]]],
             ["name": "chat_resolve_message_link", "description": "解析当前工作区的 sfmule 消息链接，读取对应话题、准确消息和近期回复", "inputSchema": ["type": "object", "required": ["url"], "properties": ["url": ["type": "string"]]]],
             ["name": "chat_create_thread", "description": "在频道开启新话题：body 为 1 行精简标题，detail 为首条详细回复与 @mention", "inputSchema": ["type": "object", "required": ["body"], "properties": ["channelId": ["type": "string"], "body": ["type": "string"], "detail": ["type": "string"]]]],
-            ["name": "chat_reply_thread", "description": "回复指定 Thread，可附当前 Agent/Thread 目录中的图片并 @队友或 @you", "inputSchema": ["type": "object", "required": ["threadId"], "properties": ["channelId": ["type": "string"], "threadId": ["type": "integer"], "body": ["type": "string"], "imagePaths": ["type": "array", "items": ["type": "string"]]]]],
-            ["name": "workspace_get_context", "description": "查询当前 Workspace 仓库、Thread/PR 看板与在途工作数", "inputSchema": ["type": "object", "properties": [:]]],
-            ["name": "workspace_submit_pr", "description": "全放行模式下将当前 Thread Worktree 的改动提交、推送并创建 GitHub PR；安全确认模式下请主人在 Thread 界面操作", "inputSchema": ["type": "object", "properties": ["title": ["type": "string"], "commitMessage": ["type": "string"]]]],
-            ["name": "workspace_merge_pr", "description": "QA SIGN-OFF 后 Squash 合入当前 Thread PR；安全确认模式需主人从界面手动执行", "inputSchema": ["type": "object", "required": ["qaVerdict"], "properties": ["qaVerdict": ["type": "string"]]]],
+            ["name": "chat_reply_thread", "description": "回复指定 Thread，可附当前 Agent/工作区目录中的图片并 @队友或 @you", "inputSchema": ["type": "object", "required": ["threadId"], "properties": ["channelId": ["type": "string"], "threadId": ["type": "integer"], "body": ["type": "string"], "imagePaths": ["type": "array", "items": ["type": "string"]]]]],
+            ["name": "workspace_get_context", "description": "查询当前 Workspace 模式、技术栈、工作目录、改动统计及 Thread/PR 看板", "inputSchema": ["type": "object", "properties": [:]]],
+            ["name": "workspace_get_diff", "description": "获取当前工作区/Thread 的改动文件列表、UI 文件标记、自动红旗提示及单文件统一 Diff（供 QA 与 Reviewer 独立盲审）", "inputSchema": ["type": "object", "properties": ["filePath": ["type": "string", "description": "可选：指定文件路径查看逐行统一 Diff；留空则返回改动文件清单与红旗扫描结果"]]]],
+            ["name": "workspace_run_build_check", "description": "在当前工作区/Thread 目录执行确定性构建检查（未传 command 时自动使用探测到的技术栈构建命令）", "inputSchema": ["type": "object", "properties": ["command": ["type": "string", "description": "可选：自定义构建或测试命令"]]]],
         ]
+        if includePRTools {
+            tools.append(["name": "workspace_submit_pr", "description": "全放行模式下将当前 Thread Worktree 的改动提交、推送并创建 GitHub PR；安全确认模式下请主人在 Thread 界面操作", "inputSchema": ["type": "object", "properties": ["title": ["type": "string"], "commitMessage": ["type": "string"]]]])
+            tools.append(["name": "workspace_merge_pr", "description": "QA SIGN-OFF 后 Squash 合入当前 Thread PR；安全确认模式需主人从界面手动执行", "inputSchema": ["type": "object", "required": ["qaVerdict"], "properties": ["qaVerdict": ["type": "string"]]]])
+        }
+        return tools
     }
 }

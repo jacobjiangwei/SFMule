@@ -21,23 +21,25 @@ actor ChatDatabase {
         let stmt = try sql.prepare("UPDATE agent_configs SET systemInstruction = ? WHERE presetID = ? AND systemInstruction = ?")
         defer { sqlite3_finalize(stmt) }
         for preset in RolePresets.all {
-            guard let legacy = RolePresets.legacyInstructions[preset.id] else { continue }
-            sqlite3_reset(stmt)
-            sqlite3_clear_bindings(stmt)
-            SQLValue.bindText(stmt, 1, preset.systemInstruction)
-            SQLValue.bindText(stmt, 2, preset.id)
-            SQLValue.bindText(stmt, 3, legacy)
-            guard sqlite3_step(stmt) == SQLITE_DONE else { throw StoreError.sqlite(sql.lastError()) }
+            for legacy in RolePresets.legacyInstructions[preset.id] ?? [] {
+                sqlite3_reset(stmt)
+                sqlite3_clear_bindings(stmt)
+                SQLValue.bindText(stmt, 1, preset.systemInstruction)
+                SQLValue.bindText(stmt, 2, preset.id)
+                SQLValue.bindText(stmt, 3, legacy)
+                guard sqlite3_step(stmt) == SQLITE_DONE else { throw StoreError.sqlite(sql.lastError()) }
+            }
         }
     }
 
     private static func migrate(_ sql: SQLiteHandle) throws {
         try sql.exec("""
+        PRAGMA busy_timeout = 5000;
         PRAGMA journal_mode = WAL;
         PRAGMA foreign_keys = ON;
-        PRAGMA busy_timeout = 5000;
         CREATE TABLE IF NOT EXISTS workspaces (
           id TEXT PRIMARY KEY, name TEXT NOT NULL, shortName TEXT NOT NULL,
+          mode TEXT NOT NULL DEFAULT 'gitWorktree',
           gitURL TEXT NOT NULL DEFAULT '', defaultBranch TEXT NOT NULL DEFAULT 'main',
           rootPath TEXT NOT NULL, repoPath TEXT, status TEXT NOT NULL DEFAULT 'ready',
           error TEXT, createdAt TEXT NOT NULL, updatedAt TEXT NOT NULL
@@ -77,6 +79,12 @@ actor ChatDatabase {
           messageID INTEGER NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
           readAt TEXT NOT NULL, PRIMARY KEY (memberID, messageID)
         );
+        CREATE TABLE IF NOT EXISTS thread_reads (
+          memberID TEXT NOT NULL REFERENCES members(id) ON DELETE CASCADE,
+          threadID INTEGER NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
+          lastReadMessageID INTEGER NOT NULL DEFAULT 0,
+          readAt TEXT NOT NULL, PRIMARY KEY (memberID, threadID)
+        );
         CREATE TABLE IF NOT EXISTS thread_worktrees (
           threadID INTEGER PRIMARY KEY REFERENCES messages(id) ON DELETE CASCADE,
           workspaceID TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
@@ -99,22 +107,24 @@ actor ChatDatabase {
           type TEXT NOT NULL, payloadJSON TEXT NOT NULL
         );
         """)
-        let columns = try sql.prepare("SELECT name FROM pragma_table_info('agent_configs')")
-        defer { sqlite3_finalize(columns) }
-        var existingColumns = Set<String>()
-        while sqlite3_step(columns) == SQLITE_ROW {
-            existingColumns.insert(SQLValue.text(columns, 0))
+        func tableColumns(_ table: String) throws -> Set<String> {
+            let stmt = try sql.prepare("SELECT name FROM pragma_table_info('\(table)')")
+            defer { sqlite3_finalize(stmt) }
+            var names = Set<String>()
+            while sqlite3_step(stmt) == SQLITE_ROW { names.insert(SQLValue.text(stmt, 0)) }
+            return names
         }
+        if !(try tableColumns("workspaces")).contains("mode") {
+            try sql.exec("ALTER TABLE workspaces ADD COLUMN mode TEXT NOT NULL DEFAULT 'gitWorktree'")
+        }
+        let existingColumns = try tableColumns("agent_configs")
         if !existingColumns.contains("enabledMcpServers") {
             try sql.exec("ALTER TABLE agent_configs ADD COLUMN enabledMcpServers TEXT NOT NULL DEFAULT '[]'")
         }
         if !existingColumns.contains("disabledTools") {
             try sql.exec("ALTER TABLE agent_configs ADD COLUMN disabledTools TEXT NOT NULL DEFAULT '[]'")
         }
-        let usageColumns = try sql.prepare("SELECT name FROM pragma_table_info('agent_usage')")
-        defer { sqlite3_finalize(usageColumns) }
-        var existingUsageColumns = Set<String>()
-        while sqlite3_step(usageColumns) == SQLITE_ROW { existingUsageColumns.insert(SQLValue.text(usageColumns, 0)) }
+        let existingUsageColumns = try tableColumns("agent_usage")
         for (name, definition) in [("sourceKey", "TEXT"), ("creditsReported", "INTEGER NOT NULL DEFAULT 0"),
                                    ("calls", "INTEGER NOT NULL DEFAULT 0")] where !existingUsageColumns.contains(name) {
             try sql.exec("ALTER TABLE agent_usage ADD COLUMN \(name) \(definition)")

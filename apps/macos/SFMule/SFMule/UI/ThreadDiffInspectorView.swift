@@ -1,0 +1,342 @@
+import SwiftUI
+
+enum InspectorTab: String, CaseIterable {
+    case diff = "变更 Diff"
+    case runtime = "运行详情"
+}
+
+struct ThreadDiffInspectorView: View {
+    @Bindable var store: AppStore
+    let root: ChatMessage
+
+    @State private var snapshot: WorkspaceDiffSnapshot?
+    @State private var selectedFileID: String?
+    @State private var diffLines: [RenderedDiffLine] = []
+    @State private var redFlags: [String] = []
+    @State private var loadingSnapshot = false
+    @State private var loadingDiff = false
+    @State private var buildRunning = false
+    @State private var buildResult: BuildCheckResult?
+    @State private var showBuildTail = false
+    @State private var threadSessions: [(agent: Member, session: AgentSession)] = []
+    @State private var lastScannedScopeKey = ""
+    @State private var observedThreadID: Int64 = 0
+    @State private var observedAgentReplyID: Int64 = 0
+
+    private var workingScope: (dir: String, baseBranch: String)? {
+        guard let ws = store.activeWorkspace else { return nil }
+        if ws.usesWorktrees {
+            if let wt = root.worktree, wt.status == "ready" { return (wt.worktreePath, wt.baseBranch) }
+            if let repo = ws.repoPath, !repo.isEmpty { return (repo, ws.defaultBranch) }
+            return nil
+        }
+        return ws.workingDirectoryPath.map { ($0, "") }
+    }
+
+    private var diffScopeKey: String {
+        guard let scope = workingScope else { return "" }
+        return "\(scope.dir)|\(scope.baseBranch)|\(root.worktree?.updatedAt.timeIntervalSince1970 ?? 0)"
+    }
+
+    private var latestAgentReplyID: Int64 {
+        store.threadReplies.last(where: { $0.authorID != ChatDatabase.localHumanID })?.id ?? 0
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 8) {
+                Picker("", selection: $store.inspectorTab) {
+                    ForEach(InspectorTab.allCases, id: \.self) { tab in
+                        Text(tab == .diff && (snapshot?.files.count ?? 0) > 0 ? "变更 (\(snapshot!.files.count))" : tab.rawValue).tag(tab)
+                    }
+                }
+                .labelsHidden().pickerStyle(.segmented).fixedSize()
+                Spacer()
+                Button { Task { await refreshAll() } } label: {
+                    Image(systemName: "arrow.clockwise").font(.callout)
+                }
+                .buttonStyle(.borderless).help("刷新变更与运行状态").disabled(loadingSnapshot)
+                Button { store.showDiffInspector = false } label: {
+                    Image(systemName: "sidebar.right").font(.callout)
+                }
+                .buttonStyle(.borderless).help("收起右侧检查器")
+            }
+            .padding(.horizontal, 12).padding(.vertical, 8)
+            .background(Color(red: 0.12, green: 0.13, blue: 0.16))
+            Divider().overlay(Color.white.opacity(0.08))
+
+            if store.inspectorTab == .diff {
+                diffBody
+            } else {
+                runtimeBody
+            }
+        }
+        .background(Color(red: 0.09, green: 0.10, blue: 0.13))
+        .task(id: diffScopeKey) {
+            guard diffScopeKey != lastScannedScopeKey else { return }
+            await refreshDiff(force: false)
+        }
+        .task(id: "\(root.id)-\(latestAgentReplyID)") {
+            if observedThreadID != root.id {
+                observedThreadID = root.id
+                observedAgentReplyID = latestAgentReplyID
+                return
+            }
+            guard latestAgentReplyID > observedAgentReplyID else { return }
+            observedAgentReplyID = latestAgentReplyID
+            try? await Task.sleep(for: .milliseconds(800))
+            guard !Task.isCancelled else { return }
+            await refreshDiff(force: true)
+        }
+        .task(id: "\(root.id)-\(store.inspectorTab.rawValue)") {
+            guard store.inspectorTab == .runtime else { return }
+            await refreshSessions()
+        }
+    }
+
+    @ViewBuilder
+    private var diffBody: some View {
+        if let scope = workingScope {
+            VStack(spacing: 0) {
+                HStack(spacing: 8) {
+                    if let snap = snapshot, snap.isGitRepository {
+                        Text("\(snap.files.count) 个文件")
+                            .font(InterfaceTypography.secondary.weight(.semibold))
+                        Text("+\(snap.totalAdditions)").font(InterfaceTypography.metadata.monospaced()).foregroundStyle(.green)
+                        Text("-\(snap.totalDeletions)").font(InterfaceTypography.metadata.monospaced()).foregroundStyle(.red)
+                    } else {
+                        Text("目录未初始化 Git").font(InterfaceTypography.secondary).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Button(buildRunning ? "构建中…" : "构建检查") {
+                        Task { await runBuildCheck(dir: scope.dir) }
+                    }
+                    .buttonStyle(.bordered).controlSize(.small).disabled(buildRunning)
+                    Button("Finder") { store.revealInFinder(scope.dir) }
+                        .buttonStyle(.borderless).font(InterfaceTypography.metadata)
+                }
+                .padding(.horizontal, 12).padding(.vertical, 7)
+                .background(Color.white.opacity(0.03))
+
+                if let res = buildResult {
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack(spacing: 6) {
+                            Image(systemName: res.passed ? "checkmark.circle.fill" : "xmark.octagon.fill")
+                                .foregroundStyle(res.passed ? .green : .red)
+                            Text(res.summary).font(InterfaceTypography.metadata).lineLimit(2)
+                            Spacer()
+                            if !res.outputTail.isEmpty {
+                                Button(showBuildTail ? "收起输出" : "输出") { showBuildTail.toggle() }
+                                    .buttonStyle(.borderless).font(InterfaceTypography.metadata)
+                            }
+                        }
+                        if showBuildTail && !res.outputTail.isEmpty {
+                            ScrollView {
+                                Text(verbatim: res.outputTail)
+                                    .font(.system(size: 11, design: .monospaced))
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .textSelection(.enabled)
+                            }
+                            .frame(maxHeight: 110)
+                            .padding(6).background(Color.black.opacity(0.3), in: RoundedRectangle(cornerRadius: 6))
+                        }
+                    }
+                    .padding(.horizontal, 12).padding(.vertical, 6)
+                    .background((res.passed ? Color.green : Color.red).opacity(0.10))
+                }
+
+                if !redFlags.isEmpty {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Label("自动红旗提示（\(redFlags.count)）", systemImage: "exclamationmark.triangle.fill")
+                            .font(InterfaceTypography.metadata.weight(.semibold)).foregroundStyle(.orange)
+                        ForEach(Array(redFlags.prefix(3).enumerated()), id: \.offset) { _, flag in
+                            Text("• \(flag)").font(.system(size: 11)).foregroundStyle(.orange.opacity(0.9)).lineLimit(2)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 12).padding(.vertical, 6)
+                    .background(Color.orange.opacity(0.10))
+                }
+
+                Divider().overlay(Color.white.opacity(0.08))
+
+                if loadingSnapshot && snapshot == nil {
+                    ProgressView("扫描改动…").frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else if let snap = snapshot, !snap.files.isEmpty {
+                    VSplitView {
+                        ScrollView {
+                            LazyVStack(spacing: 2) {
+                                ForEach(snap.files) { file in
+                                    let active = selectedFileID == file.id
+                                    Button {
+                                        selectedFileID = file.id
+                                        Task { await loadFileDiff(file, scope: scope) }
+                                    } label: {
+                                        HStack(spacing: 6) {
+                                            Text(file.status.rawValue)
+                                                .font(.system(size: 11, weight: .bold, design: .monospaced))
+                                                .foregroundStyle(file.status == .deleted ? .red : (file.status == .modified ? .orange : .green))
+                                                .frame(width: 14)
+                                            Text(file.path)
+                                                .font(InterfaceTypography.secondary.monospaced())
+                                                .lineLimit(1).truncationMode(.middle)
+                                            Spacer()
+                                            if file.isUIFile {
+                                                Text("UI").font(.system(size: 9, weight: .bold))
+                                                    .padding(.horizontal, 4).padding(.vertical, 1)
+                                                    .background(Color.purple.opacity(0.25), in: Capsule())
+                                            }
+                                            Text("+\(file.additions)").font(.system(size: 11, design: .monospaced)).foregroundStyle(.green)
+                                            Text("-\(file.deletions)").font(.system(size: 11, design: .monospaced)).foregroundStyle(.red)
+                                        }
+                                        .padding(.horizontal, 10).padding(.vertical, 5)
+                                        .background(active ? Color.blue.opacity(0.25) : Color.clear, in: RoundedRectangle(cornerRadius: 6))
+                                        .contentShape(Rectangle())
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+                            .padding(6)
+                        }
+                        .frame(minHeight: 110, idealHeight: 165, maxHeight: 260)
+
+                        if let file = snap.files.first(where: { $0.id == selectedFileID }) ?? snap.files.first {
+                            DiffFileDetailView(directory: scope.dir, file: file, lines: diffLines, loading: loadingDiff)
+                                .frame(minHeight: 180)
+                        }
+                    }
+                } else {
+                    VStack(spacing: 8) {
+                        Image(systemName: "checkmark.seal")
+                            .font(.system(size: 28)).foregroundStyle(.secondary)
+                        Text("当前工作区暂无未提交或分支改动")
+                            .font(InterfaceTypography.secondary).foregroundStyle(.secondary)
+                        Text("Agent 修改代码后，改动文件列表与红绿行级 Diff 会实时展示在这里。")
+                            .font(InterfaceTypography.metadata).foregroundStyle(.secondary.opacity(0.8))
+                            .multilineTextAlignment(.center).padding(.horizontal, 20)
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+            }
+        } else {
+            Text("当前工作区未绑定本地目录或仓库").font(InterfaceTypography.secondary).foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+
+    @ViewBuilder
+    private var runtimeBody: some View {
+        if let wsID = store.activeWorkspaceID, !threadSessions.isEmpty {
+            let active = threadSessions.first(where: { $0.agent.id == store.inspectorAgentID }) ?? threadSessions[0]
+            VStack(spacing: 0) {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 6) {
+                        ForEach(threadSessions, id: \.session.id) { item in
+                            let selected = item.agent.id == active.agent.id
+                            Button {
+                                store.inspectorAgentID = item.agent.id
+                            } label: {
+                                HStack(spacing: 5) {
+                                    Circle()
+                                        .fill(item.session.status == .running ? Color.green : Color.secondary.opacity(0.5))
+                                        .frame(width: 6, height: 6)
+                                    Text(item.agent.displayName).font(InterfaceTypography.metadata.weight(.semibold))
+                                }
+                                .padding(.horizontal, 9).padding(.vertical, 4)
+                                .background(selected ? Color.blue.opacity(0.32) : Color.white.opacity(0.06), in: Capsule())
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    .padding(.horizontal, 12).padding(.vertical, 8)
+                }
+                Divider().overlay(Color.white.opacity(0.08))
+                AgentSessionLogView(
+                    store: store,
+                    workspaceID: wsID,
+                    agentID: active.agent.id,
+                    sessionID: active.session.id,
+                    sessionStatus: active.session.status
+                )
+                .id("\(active.agent.id)-\(active.session.id)")
+                .padding(10)
+            }
+        } else {
+            VStack(spacing: 8) {
+                Image(systemName: "cpu").font(.system(size: 28)).foregroundStyle(.secondary)
+                Text("本 Thread 尚无 Agent 运行记录").font(InterfaceTypography.secondary).foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+
+    private func refreshAll() async {
+        await refreshDiff(force: true)
+        if store.inspectorTab == .runtime { await refreshSessions() }
+    }
+
+    private func refreshDiff(force: Bool) async {
+        let key = diffScopeKey
+        if !force && key == lastScannedScopeKey && snapshot != nil { return }
+        loadingSnapshot = true
+        defer { loadingSnapshot = false }
+        if let scope = workingScope {
+            let snap = await WorkspaceDiffEngine.inspect(directory: scope.dir, baseBranch: scope.baseBranch)
+            guard !Task.isCancelled else { return }
+            snapshot = snap
+            lastScannedScopeKey = key
+            store.activeThreadChangedFileCount = snap.files.count
+            redFlags = snap.files.isEmpty ? [] : await DeliveryGateEngine.scanDiffRedFlags(
+                directory: scope.dir, files: snap.files, baseBranch: scope.baseBranch, resolvedDiffRef: snap.resolvedDiffRef
+            )
+            if selectedFileID == nil || !snap.files.contains(where: { $0.id == selectedFileID }) {
+                selectedFileID = snap.files.first?.id
+            }
+            if let file = snap.files.first(where: { $0.id == selectedFileID }) {
+                await loadFileDiff(file, scope: scope, resolvedDiffRef: snap.resolvedDiffRef)
+            } else {
+                diffLines = []
+            }
+        } else {
+            snapshot = nil; diffLines = []; redFlags = []; lastScannedScopeKey = ""; store.activeThreadChangedFileCount = 0
+        }
+    }
+
+    private func refreshSessions() async {
+        guard let wsID = store.activeWorkspaceID else { threadSessions = []; return }
+        var pairs: [(Member, AgentSession)] = []
+        for agent in store.agents {
+            let sessions = (try? await store.logStore.sessions(workspaceID: wsID, agentID: agent.id)) ?? []
+            if let match = sessions.first(where: { $0.threadID == root.id }) {
+                pairs.append((agent, match))
+            }
+        }
+        threadSessions = pairs.sorted { $0.1.updatedAt > $1.1.updatedAt }
+    }
+
+    private func loadFileDiff(_ file: ChangedFileDiff, scope: (dir: String, baseBranch: String), resolvedDiffRef: String? = nil) async {
+        loadingDiff = true
+        defer { loadingDiff = false }
+        let ref = resolvedDiffRef ?? snapshot?.resolvedDiffRef
+        let rawLines = await WorkspaceDiffEngine.fileDiffLines(directory: scope.dir, file: file, baseBranch: scope.baseBranch, resolvedDiffRef: ref)
+        guard !Task.isCancelled else { return }
+        let lang = URL(fileURLWithPath: file.path).pathExtension.lowercased()
+        let rendered = await Task.detached(priority: .userInitiated) {
+            rawLines.map { line -> RenderedDiffLine in
+                if line.kind == .hunkHeader || line.kind == .meta {
+                    return RenderedDiffLine(line: line, attributed: nil)
+                }
+                return RenderedDiffLine(line: line, attributed: CodeSyntaxHighlighter.highlight(line.text, language: lang))
+            }
+        }.value
+        guard !Task.isCancelled else { return }
+        diffLines = rendered
+    }
+
+    private func runBuildCheck(dir: String) async {
+        buildRunning = true
+        defer { buildRunning = false }
+        buildResult = await DeliveryGateEngine.runBuildCheck(directory: dir)
+        if buildResult?.passed == false { showBuildTail = true }
+    }
+}

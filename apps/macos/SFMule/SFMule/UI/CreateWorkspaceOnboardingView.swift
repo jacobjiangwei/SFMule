@@ -11,7 +11,9 @@ struct CreateWorkspaceOnboardingView: View {
     @State private var customDefaultModel = ""
     @State private var selectedDefaultModelOption = AgentModelCatalog.defaultModel
 
+    @State private var workspaceMode: WorkspaceMode = .gitWorktree
     @State private var gitURL = ""
+    @State private var localFolderPath = ""
     @State private var name = ""
     @State private var pendingClone = false
     @State private var progressFraction: Double?
@@ -20,7 +22,7 @@ struct CreateWorkspaceOnboardingView: View {
     @State private var errorMessage = ""
 
     @State private var createdWorkspace: Workspace?
-    @State private var selectedPresets: Set<String> = ["pm", "architect", "engineer"]
+    @State private var selectedPresets: Set<String> = RolePresets.defaultSelectedIDs
     @State private var perPresetModels: [String: String] = [:]
     @State private var perPresetPlugins: [String: Set<String>] = [:]
     @State private var perPresetSkills: [String: String] = [:]
@@ -214,60 +216,91 @@ struct CreateWorkspaceOnboardingView: View {
 
     private var step3CreateWorkspace: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("第三步：绑定 Git 仓库并创建 Workspace").font(.headline)
-            Text("每个 Workspace 拥有独立目录，系统自动完成 git clone，并为后续每条新 Thread 自动创建独立 Worktree 与分支。")
-                .font(.caption).foregroundStyle(.secondary)
-
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Git 仓库地址（必填）").font(.callout.weight(.medium))
-                HStack(spacing: 8) {
-                    TextField("https://github.com/owner/repo.git 或 git@github.com:owner/repo.git 或本地路径", text: $gitURL)
-                        .textFieldStyle(.roundedBorder).disabled(pendingClone)
-                    Button("选本地仓库…") { pickLocalRepo() }
-                        .buttonStyle(.bordered).disabled(pendingClone)
-                }
+            Text("第三步：创建 Workspace").font(.headline)
+            Picker("工作区模式", selection: $workspaceMode) {
+                ForEach(WorkspaceMode.allCases) { mode in Text(mode.title).tag(mode) }
             }
+            .pickerStyle(.segmented)
+            .disabled(pendingClone)
+            .onChange(of: workspaceMode) { _, _ in errorMessage = "" }
 
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Workspace 名称（选填）").font(.callout.weight(.medium))
-                TextField("留空自动使用仓库名称", text: $name)
-                    .textFieldStyle(.roundedBorder).disabled(pendingClone)
-            }
+            if workspaceMode == .gitWorktree {
+                Text("系统将自动 git clone 到受管目录，并为每条新 Thread 自动创建独立 Worktree 与分支，支持提交与合入 PR。")
+                    .font(.caption).foregroundStyle(.secondary)
 
-            Text("目录结构：\(store.paths.workspacesDir.path)/<id>/{repo, worktrees, agents, artifacts}")
-                .font(InterfaceTypography.code).foregroundStyle(.secondary)
-
-            if pendingClone || !cloneLogs.isEmpty {
                 VStack(alignment: .leading, spacing: 6) {
-                    HStack {
-                        Text(progressStage.isEmpty ? "正在准备克隆…" : progressStage).font(.caption.weight(.semibold))
-                        Spacer()
-                        if let pct = progressFraction {
-                            Text("\(Int(pct * 100))%").font(.caption.monospaced()).foregroundStyle(.cyan)
-                        }
+                    Text("Git 仓库地址（必填）").font(.callout.weight(.medium))
+                    HStack(spacing: 8) {
+                        TextField("https://github.com/owner/repo.git 或 git@github.com:owner/repo.git 或本地路径", text: $gitURL)
+                            .textFieldStyle(.roundedBorder).disabled(pendingClone)
+                        Button("选本地仓库…") { pickLocalRepo() }
+                            .buttonStyle(.bordered).disabled(pendingClone)
                     }
-                    if let pct = progressFraction {
-                        ProgressView(value: pct, total: 1.0).progressViewStyle(.linear)
-                    } else if pendingClone {
-                        ProgressView().progressViewStyle(.linear)
-                    }
-                    ScrollViewReader { proxy in
-                        ScrollView {
-                            LazyVStack(alignment: .leading, spacing: 2) {
-                                ForEach(Array(cloneLogs.enumerated()), id: \.offset) { idx, line in
-                                    Text(line).font(InterfaceTypography.code).foregroundStyle(.white.opacity(0.84))
-                                        .frame(maxWidth: .infinity, alignment: .leading).id(idx)
-                                }
+                }
+
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Workspace 名称（选填）").font(.callout.weight(.medium))
+                    TextField("留空自动使用仓库名称", text: $name)
+                        .textFieldStyle(.roundedBorder).disabled(pendingClone)
+                }
+
+                Text("目录结构：\(store.paths.workspacesDir.path)/<id>/{repo, worktrees, agents, artifacts}")
+                    .font(InterfaceTypography.code).foregroundStyle(.secondary)
+
+                if pendingClone || !cloneLogs.isEmpty {
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack {
+                            Text(progressStage.isEmpty ? "正在准备克隆…" : progressStage).font(.caption.weight(.semibold))
+                            Spacer()
+                            if let pct = progressFraction {
+                                Text("\(Int(pct * 100))%").font(.caption.monospaced()).foregroundStyle(.cyan)
                             }
-                            .padding(8)
                         }
-                        .frame(height: 110)
-                        .background(Color.black.opacity(0.35), in: RoundedRectangle(cornerRadius: 8))
-                        .onChange(of: cloneLogs.count) { _, count in
-                            if count > 0 { proxy.scrollTo(count - 1, anchor: .bottom) }
+                        if let pct = progressFraction {
+                            ProgressView(value: pct, total: 1.0).progressViewStyle(.linear)
+                        } else if pendingClone {
+                            ProgressView().progressViewStyle(.linear)
+                        }
+                        ScrollViewReader { proxy in
+                            ScrollView {
+                                LazyVStack(alignment: .leading, spacing: 2) {
+                                    ForEach(Array(cloneLogs.enumerated()), id: \.offset) { idx, line in
+                                        Text(line).font(InterfaceTypography.code).foregroundStyle(.white.opacity(0.84))
+                                            .frame(maxWidth: .infinity, alignment: .leading).id(idx)
+                                    }
+                                }
+                                .padding(8)
+                            }
+                            .frame(height: 110)
+                            .background(Color.black.opacity(0.35), in: RoundedRectangle(cornerRadius: 8))
+                            .onChange(of: cloneLogs.count) { _, count in
+                                if count > 0 { proxy.scrollTo(count - 1, anchor: .bottom) }
+                            }
                         }
                     }
                 }
+            } else {
+                Text("始终直接使用你选择的单一本机目录开发，不克隆、不创建 Worktree/PR，也不自动 git commit/push；多 Thread 并发时共享该目录。")
+                    .font(.caption).foregroundStyle(.secondary)
+
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("本地项目目录（必填）").font(.callout.weight(.medium))
+                    HStack(spacing: 8) {
+                        TextField("选择或输入本机项目目录（例如 ~/projects/my-app）", text: $localFolderPath)
+                            .textFieldStyle(.roundedBorder).disabled(pendingClone)
+                        Button("选择本地目录…") { pickLocalFolder() }
+                            .buttonStyle(.bordered).disabled(pendingClone)
+                    }
+                }
+
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Workspace 名称（选填）").font(.callout.weight(.medium))
+                    TextField("留空自动使用目录名称", text: $name)
+                        .textFieldStyle(.roundedBorder).disabled(pendingClone)
+                }
+
+                Text("安全说明：SFMule 仅在 \(store.paths.workspacesDir.path)/<id>/ 保存聊天、Agent 配置与附件；删除工作区不会删除或移动你的本机目录。")
+                    .font(InterfaceTypography.code).foregroundStyle(.secondary)
             }
         }
     }
@@ -294,6 +327,12 @@ struct CreateWorkspaceOnboardingView: View {
                                     Text("@\(preset.defaultUsername)").font(.caption.monospaced()).foregroundStyle(.secondary)
                                     Text(preset.roleLabel).font(InterfaceTypography.metadata).padding(.horizontal, 6).padding(.vertical, 1)
                                         .background(Color.purple.opacity(0.25), in: Capsule())
+                                    let isCore = RolePresets.defaultSelectedIDs.contains(preset.id)
+                                    Text(isCore ? "默认核心" : "按需可选")
+                                        .font(InterfaceTypography.metadata)
+                                        .padding(.horizontal, 6).padding(.vertical, 1)
+                                        .background((isCore ? Color.mint : Color.gray).opacity(0.18), in: Capsule())
+                                        .foregroundStyle(isCore ? Color.mint : Color.secondary)
                                 }
                                 Text(preset.bio).font(InterfaceTypography.secondary).foregroundStyle(.secondary).lineLimit(2)
                             }
@@ -341,16 +380,29 @@ struct CreateWorkspaceOnboardingView: View {
                 Button("下一步：创建工作区") { errorMessage = ""; step = 3 }
                     .buttonStyle(.borderedProminent)
             case 3:
-                Button {
-                    Task { await runCloneStep() }
-                } label: {
-                    HStack(spacing: 8) {
-                        if pendingClone { ProgressView().controlSize(.small) }
-                        Text(pendingClone ? "正在 Clone…" : "克隆并进入下一步：配置 Agent")
+                if workspaceMode == .gitWorktree {
+                    Button {
+                        Task { await runCloneStep() }
+                    } label: {
+                        HStack(spacing: 8) {
+                            if pendingClone { ProgressView().controlSize(.small) }
+                            Text(pendingClone ? "正在 Clone…" : "克隆并进入下一步：配置 Agent")
+                        }
                     }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(pendingClone || gitURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                } else {
+                    Button {
+                        Task { await runLocalFolderStep() }
+                    } label: {
+                        HStack(spacing: 8) {
+                            if pendingClone { ProgressView().controlSize(.small) }
+                            Text(pendingClone ? "正在创建…" : "创建并进入下一步：配置 Agent")
+                        }
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(pendingClone || localFolderPath.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
-                .buttonStyle(.borderedProminent)
-                .disabled(pendingClone || gitURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             default:
                 Button(finishingAgents ? "正在初始化…" : "完成并进入聊天（已选 \(selectedPresets.count) 个 Agent）") {
                     if selectedPresets.contains(where: {
@@ -377,6 +429,26 @@ struct CreateWorkspaceOnboardingView: View {
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
         if panel.runModal() == .OK, let url = panel.url { gitURL = url.path }
+    }
+
+    private func pickLocalFolder() {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.canCreateDirectories = true
+        if panel.runModal() == .OK, let url = panel.url { localFolderPath = url.path }
+    }
+
+    private func runLocalFolderStep() async {
+        pendingClone = true; errorMessage = ""
+        do {
+            let ws = try await store.createLocalFolderWorkspace(folderPath: localFolderPath, name: name)
+            createdWorkspace = ws
+            step = 4
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+        pendingClone = false
     }
 
     private func runCloneStep() async {

@@ -44,10 +44,25 @@ nonisolated enum AgentRunStatus: String, Codable, Sendable {
     case error
 }
 
+nonisolated enum WorkspaceMode: String, Codable, CaseIterable, Identifiable, Sendable {
+    case gitWorktree
+    case localFolder
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .gitWorktree: return "Git 仓库（Clone + Worktree）"
+        case .localFolder: return "本地目录（单目录无 Worktree）"
+        }
+    }
+}
+
 nonisolated struct Workspace: Identifiable, Codable, Hashable, Sendable {
     let id: String
     var name: String
     var shortName: String
+    var mode: WorkspaceMode
     var gitURL: String
     var defaultBranch: String
     var rootPath: String
@@ -56,6 +71,46 @@ nonisolated struct Workspace: Identifiable, Codable, Hashable, Sendable {
     var error: String?
     var createdAt: Date
     var updatedAt: Date
+
+    init(
+        id: String, name: String, shortName: String, mode: WorkspaceMode = .gitWorktree,
+        gitURL: String, defaultBranch: String, rootPath: String, repoPath: String?,
+        status: String, error: String?, createdAt: Date, updatedAt: Date
+    ) {
+        self.id = id
+        self.name = name
+        self.shortName = shortName
+        self.mode = mode
+        self.gitURL = gitURL
+        self.defaultBranch = defaultBranch
+        self.rootPath = rootPath
+        self.repoPath = repoPath
+        self.status = status
+        self.error = error
+        self.createdAt = createdAt
+        self.updatedAt = updatedAt
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        name = try c.decode(String.self, forKey: .name)
+        shortName = try c.decode(String.self, forKey: .shortName)
+        mode = try c.decodeIfPresent(WorkspaceMode.self, forKey: .mode) ?? .gitWorktree
+        gitURL = try c.decode(String.self, forKey: .gitURL)
+        defaultBranch = try c.decode(String.self, forKey: .defaultBranch)
+        rootPath = try c.decode(String.self, forKey: .rootPath)
+        repoPath = try c.decodeIfPresent(String.self, forKey: .repoPath)
+        status = try c.decode(String.self, forKey: .status)
+        error = try c.decodeIfPresent(String.self, forKey: .error)
+        createdAt = try c.decode(Date.self, forKey: .createdAt)
+        updatedAt = try c.decode(Date.self, forKey: .updatedAt)
+    }
+
+    var isLocalFolder: Bool { mode == .localFolder }
+    var workingDirectoryPath: String? { repoPath.flatMap { $0.isEmpty ? nil : $0 } }
+    var usesWorktrees: Bool { mode == .gitWorktree && workingDirectoryPath != nil }
+    var isConfigured: Bool { workingDirectoryPath != nil }
 }
 
 nonisolated struct Channel: Identifiable, Codable, Hashable, Sendable {

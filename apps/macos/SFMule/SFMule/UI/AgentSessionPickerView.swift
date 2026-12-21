@@ -18,8 +18,11 @@ enum CLIHistoryPicker {
               let agent = store.agents.first(where: { $0.id == agentID && $0.workspaceID == workspaceID }) else {
             throw StoreError.invalid("当前工作区或 Agent 不存在")
         }
-        let source = try await store.logStore.inspectCLIHistory(directory: directory,
-            workspaceName: workspace.name, username: agent.username, workspaceID: workspaceID)
+        let source = try await store.logStore.inspectCLIHistory(
+            directory: directory, workspaceName: workspace.name, username: agent.username,
+            workspaceID: workspaceID,
+            workingDirectory: workspace.workingDirectoryPath.map { URL(fileURLWithPath: $0, isDirectory: true) }
+        )
         let root = try await store.db.getMessage(id: source.threadID)
         guard root.threadID == nil, try await store.db.channelWorkspaceID(root.channelID) == workspaceID else {
             throw StoreError.invalid("CLI 历史引用的 Thread 不属于当前工作区")

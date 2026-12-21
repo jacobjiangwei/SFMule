@@ -101,10 +101,21 @@ enum MessageInteractionRegression {
         await store.markAllMentionsRead()
         precondition(store.mentions.count == 105 && store.unreadMentionCount == 0, "Mark all hid or missed mentions")
         await store.openThread(root)
-        await store.setMentionRead(store.mentions[0], read: false)
+        let oldest = initial.last!
+        await store.setMentionRead(oldest, read: false)
         let restored = try await reopened.listMentions(memberID: ChatDatabase.localHumanID, workspaceID: workspaceID)
-        precondition(restored[0].unread && restored.dropFirst().allSatisfy { !$0.unread },
+        precondition(restored.last?.unread == true && restored.dropLast().allSatisfy { !$0.unread },
                      "Mark unread did not persist while its thread was open")
+        await store.openMentionThread(root)
+        precondition(store.highlightedMessageID == oldest.message.id, "The @me filter should open the unread mention even on an earlier page")
+        try await Task.sleep(for: .seconds(2))
+        precondition(store.highlightedMessageID == oldest.message.id, "The highlight disappeared before the reading window")
+        await store.openMentionThread(root)
+        precondition(store.highlightedMessageID == initial[0].message.id, "The newest mention should be selected when all are read")
+        try await Task.sleep(for: .milliseconds(2300))
+        precondition(store.highlightedMessageID == initial[0].message.id, "The first jump's timer cleared the second highlight")
+        try await Task.sleep(for: .seconds(2))
+        precondition(store.highlightedMessageID == nil, "The message highlight did not expire")
     }
 
     private static func mentions() {

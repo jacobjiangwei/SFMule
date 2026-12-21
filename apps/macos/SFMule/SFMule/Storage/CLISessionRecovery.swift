@@ -11,7 +11,10 @@ nonisolated struct CLIHistorySource: Sendable {
 }
 
 nonisolated enum CLISessionRecovery {
-    static func inspect(directory: URL, workspaceName: String, username: String, workspaceRoot: URL) throws -> CLIHistorySource {
+    static func inspect(
+        directory: URL, workspaceName: String, username: String,
+        workspaceRoot: URL, workingDirectory: URL? = nil
+    ) throws -> CLIHistorySource {
         let runtimeID = directory.lastPathComponent
         guard UUID(uuidString: runtimeID) != nil else { throw StoreError.invalid("请选择以 Session UUID 命名的 CLI 会话目录") }
         let before = try fileVersion(directory)
@@ -34,7 +37,9 @@ nonisolated enum CLISessionRecovery {
                 }
                 let path = URL(fileURLWithPath: cwd).resolvingSymlinksInPath().standardizedFileURL.path
                 let root = workspaceRoot.resolvingSymlinksInPath().standardizedFileURL.path
+                let workRoot = workingDirectory?.resolvingSymlinksInPath().standardizedFileURL.path
                 verifiedDirectory = path.hasPrefix(root + "/")
+                    || (workRoot.map { path == $0 || path.hasPrefix($0 + "/") } ?? false)
                 startedAt = try timestamp(event)
             } else if type == "user.message" {
                 let prompt = data["content"] as? String ?? ""
@@ -121,9 +126,14 @@ extension AgentLogFileStore {
         return samples
     }
 
-    func inspectCLIHistory(directory: URL, workspaceName: String, username: String, workspaceID: String) throws -> CLIHistorySource {
-        try CLISessionRecovery.inspect(directory: directory, workspaceName: workspaceName, username: username,
-                                       workspaceRoot: paths.workspaceRoot(workspaceID))
+    func inspectCLIHistory(
+        directory: URL, workspaceName: String, username: String,
+        workspaceID: String, workingDirectory: URL? = nil
+    ) throws -> CLIHistorySource {
+        try CLISessionRecovery.inspect(
+            directory: directory, workspaceName: workspaceName, username: username,
+            workspaceRoot: paths.workspaceRoot(workspaceID), workingDirectory: workingDirectory
+        )
     }
 
     func importCLIHistory(_ source: CLIHistorySource, workspaceID: String, agentID: String,

@@ -1,5 +1,5 @@
 import AppKit
-import MermaidRender
+import ImageIO
 import QuickLook
 import SwiftUI
 
@@ -101,8 +101,20 @@ struct MessageRowView: View {
     @State private var previewURL: URL?
     @State private var interaction = MessageRowInteraction()
     @Environment(\.openURL) private var openURL
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var author: Member? { members.first(where: { $0.id == message.authorID }) }
+    private var selfMention: String? {
+        guard message.mentions.contains(ChatDatabase.localHumanID) else { return nil }
+        return members.first(where: { $0.id == ChatDatabase.localHumanID })?.username
+    }
+
+    private var otherMentions: Set<String> {
+        guard !message.mentions.isEmpty else { return [] }
+        let ids = Set(message.mentions)
+        return Set(members.lazy.filter { $0.id != ChatDatabase.localHumanID && ids.contains($0.id) }
+            .map { $0.username.lowercased() })
+    }
 
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
@@ -128,7 +140,8 @@ struct MessageRowView: View {
                     Spacer()
                 }
 
-                MarkdownBodyView(text: message.body, onCopyLink: { interaction.handleControl { onCopyLink(message) } },
+                MarkdownBodyView(text: message.body, selfMention: selfMention, otherMentions: otherMentions,
+                                 onCopyLink: { interaction.handleControl { onCopyLink(message) } },
                                  onControlInteraction: { interaction.handleControl() })
 
                 if !message.attachments.isEmpty {
@@ -143,9 +156,8 @@ struct MessageRowView: View {
                                     }
                                 } label: {
                                     HStack(spacing: 6) {
-                                        if att.mimeType.hasPrefix("image/"), let img = NSImage(contentsOfFile: att.localPath) {
-                                            Image(nsImage: img).resizable().scaledToFill()
-                                                .frame(width: 56, height: 40).clipShape(RoundedRectangle(cornerRadius: 6))
+                                        if att.mimeType.hasPrefix("image/") {
+                                            AttachmentThumbnailView(path: att.localPath)
                                         } else {
                                             Image(systemName: "doc.fill")
                                         }
@@ -214,8 +226,13 @@ struct MessageRowView: View {
                 Button("打开话题") { onReply(message) }
             }
         }
-        .background(isHighlighted ? Color.yellow.opacity(0.22) :
-                    (isActive ? Color.blue.opacity(0.12) : (hovered ? Color.white.opacity(0.04) : Color.clear)))
+        .background {
+            ZStack {
+                isActive ? Color.blue.opacity(0.12) : (hovered ? Color.white.opacity(0.04) : Color.clear)
+                Color(red: 0.46, green: 0.34, blue: 0.13).opacity(isHighlighted ? 0.34 : 0)
+                    .animation(reduceMotion ? nil : .easeOut(duration: 0.25), value: isHighlighted)
+            }
+        }
         .overlay(alignment: .topTrailing) {
             if hovered {
                 HStack(spacing: 4) {
@@ -246,91 +263,48 @@ struct MessageRowView: View {
     }
 }
 
-struct MarkdownBodyView: View {
-    let text: String
-    var onCopyLink: (() -> Void)? = nil
-    var onControlInteraction: (() -> Void)? = nil
+private struct AttachmentThumbnailView: View {
+    let path: String
+    @State private var image: NSImage?
+
+    private static let cache: NSCache<NSString, NSImage> = {
+        let c = NSCache<NSString, NSImage>()
+        c.countLimit = 120
+        return c
+    }()
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            ForEach(Array(Self.parts(text).enumerated()), id: \.offset) { _, part in
-                switch part {
-                case .prose(let body):
-                    let attributed = (try? AttributedString(
-                        markdown: body,
-                        options: AttributedString.MarkdownParsingOptions(interpretedSyntax: .inlineOnlyPreservingWhitespace)
-                    )) ?? AttributedString(body)
-                    if let onCopyLink {
-                        Text(attributed).font(InterfaceTypography.message).lineSpacing(3).textSelection(.enabled)
-                            .contextMenu { Button("复制消息链接", action: onCopyLink) }
-                    } else {
-                        Text(attributed).font(InterfaceTypography.message).lineSpacing(3).textSelection(.enabled)
-                    }
-                case .diagram(let source):
-                    VStack(alignment: .leading, spacing: 6) {
-                        HStack {
-                            Label("Mermaid 架构图", systemImage: "point.3.connected.trianglepath.dotted")
-                                .font(.caption.weight(.semibold))
-                            Spacer()
-                            Button("复制源码") {
-                                onControlInteraction?()
-                                NSPasteboard.general.clearContents()
-                                NSPasteboard.general.setString(source, forType: .string)
-                            }.buttonStyle(.borderless).font(.caption)
-                        }
-                        MermaidView(source)
-                    }
-                    .padding(10)
-                    .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
-                case .code(let language, let source):
-                    VStack(alignment: .leading, spacing: 5) {
-                        Text(language.isEmpty ? "代码" : language)
-                            .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-                        ScrollView(.horizontal) {
-                            Text(verbatim: source)
-                                .font(InterfaceTypography.code)
-                                .textSelection(.enabled)
-                                .contextMenu {
-                                    if let onCopyLink { Button("复制消息链接", action: onCopyLink) }
-                                    Button("复制源码") {
-                                        NSPasteboard.general.clearContents()
-                                        NSPasteboard.general.setString(source, forType: .string)
-                                    }
-                                }
-                        }
-                    }
-                    .padding(10)
-                    .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
-                }
+        Group {
+            if let image {
+                Image(nsImage: image).resizable().scaledToFill()
+            } else {
+                Color.white.opacity(0.06)
+                    .overlay(Image(systemName: "photo").font(.caption).foregroundStyle(.secondary))
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private enum Part {
-        case prose(String)
-        case diagram(String)
-        case code(String, String)
-    }
-
-    private static func parts(_ text: String) -> [Part] {
-        guard let regex = try? NSRegularExpression(
-            pattern: #"(?m)^```([A-Za-z0-9_+-]*)[ \t]*\r?\n([\s\S]*?)^```[ \t]*\r?$"#
-        ) else { return [.prose(text)] }
-        let nsText = text as NSString
-        let matches = regex.matches(in: text, range: NSRange(location: 0, length: nsText.length))
-        var result: [Part] = []
-        var offset = 0
-        for match in matches {
-            if match.range.location > offset {
-                result.append(.prose(nsText.substring(with: NSRange(location: offset, length: match.range.location - offset))))
+        .frame(width: 56, height: 40)
+        .clipShape(RoundedRectangle(cornerRadius: 6))
+        .task(id: path) {
+            if let cached = Self.cache.object(forKey: path as NSString) {
+                image = cached
+                return
             }
-            let language = nsText.substring(with: match.range(at: 1))
-            let source = nsText.substring(with: match.range(at: 2))
-            result.append(language.lowercased() == "mermaid" ? .diagram(source) : .code(language, source))
-            offset = NSMaxRange(match.range)
+            let targetPath = path
+            let loaded: NSImage? = await Task.detached(priority: .utility) {
+                let url = URL(fileURLWithPath: targetPath)
+                guard let src = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
+                let opts: [CFString: Any] = [
+                    kCGImageSourceCreateThumbnailFromImageAlways: true,
+                    kCGImageSourceThumbnailMaxPixelSize: 160,
+                    kCGImageSourceCreateThumbnailWithTransform: true,
+                ]
+                guard let cg = CGImageSourceCreateThumbnailAtIndex(src, 0, opts as CFDictionary) else { return nil }
+                return NSImage(cgImage: cg, size: NSSize(width: cg.width, height: cg.height))
+            }.value
+            if let loaded {
+                Self.cache.setObject(loaded, forKey: targetPath as NSString)
+                image = loaded
+            }
         }
-        if offset < nsText.length { result.append(.prose(nsText.substring(from: offset))) }
-        return result.isEmpty ? [.prose(text)] : result
     }
 }

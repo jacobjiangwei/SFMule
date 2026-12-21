@@ -18,7 +18,11 @@ import Foundation
         try await MessageInteractionRegression.run(paths)
         try await supervisor(paths)
         try await efficiency(paths)
-        print("PASS: Session logs, recovery, retries, usage, message links, image collection, and routing efficiency")
+        try await builtinSkillUpgrade(paths)
+        try await localFolderWorkspace(paths)
+        try await CopilotWorkbenchRegression.run(paths)
+        try await EmailThreadRegression.run(paths)
+        print("PASS: Session logs, recovery, retries, usage, message links, image collection, routing, skills, local-folder workspaces, Markdown/Diff workbench, hard gates, and Email+Chat thread model")
     }
 
     static func record(_ number: Int, session: String?, turn: String? = nil,
@@ -430,6 +434,185 @@ import Foundation
         try await adapter.waitForAgentTurn(qa.id, count: 1)
     }
 
+    static func builtinSkillUpgrade(_ paths: WorkspacePaths) async throws {
+        // Every preset default skill must render valid markdown.
+        for preset in RolePresets.all {
+            precondition(!preset.systemInstruction.isEmpty)
+            for slug in preset.defaultSkills where slug != "local-chat" {
+                precondition(BuiltinAgentSkills.markdown(for: slug) != nil, "Missing builtin skill \(slug)")
+            }
+        }
+        // Unmodified legacy DB instructions migrate; custom user instructions stay intact.
+        let db = try ChatDatabase(paths: paths)
+        let wsID = "skill-upgrade"
+        _ = try await db.createWorkspaceRecord(id: wsID, name: "Upgrade", shortName: "UP", gitURL: "",
+            defaultBranch: "main", rootPath: paths.workspaceRoot(wsID).path, repoPath: nil)
+        let legacyQA = RolePresets.legacyInstructions["qa"]![1]
+        let (unmodified, _) = try await db.createAgent(workspaceID: wsID, presetID: "qa", username: "qa_old",
+            displayName: "QA Old", provider: .copilot, model: "fixture", instruction: legacyQA)
+        let customInstruction = "User custom QA instruction — never overwrite"
+        let (customized, _) = try await db.createAgent(workspaceID: wsID, presetID: "qa", username: "qa_custom",
+            displayName: "QA Custom", provider: .copilot, model: "fixture", instruction: customInstruction)
+        let reopened = try ChatDatabase(paths: paths)
+        let configs = try await reopened.listAgentConfigs(workspaceID: wsID)
+        let migratedInst = configs.first(where: { $0.memberID == unmodified.id })?.systemInstruction
+        let preservedInst = configs.first(where: { $0.memberID == customized.id })?.systemInstruction
+        precondition(migratedInst == RolePresets.find("qa")?.systemInstruction, "Legacy unmodified QA instruction did not upgrade")
+        precondition(preservedInst == customInstruction, "User customized instruction was overwritten")
+
+        // Unmodified legacy SKILL.md upgrades; user customized SKILL.md stays intact.
+        let qaSkillFile = paths.agentHomeDir(wsID, agentID: unmodified.id).appendingPathComponent("skills/role-qa/SKILL.md")
+        let oldQASkill = "---\nname: role-qa\ndescription: QA 按产品平台真实验收功能、视觉与可访问性。\n---\n\n# QA · 真实场景验收\n1. 根据 PM 场景和 UX 规格选择工具；Web 在浏览器中检查点击、控制台、网络和响应式；原生应用使用可用的原生 UI/辅助功能测试，不把浏览器结果冒充桌面实测。\n2. 覆盖首次使用、主要任务、六态、异常恢复、快捷键/IME、焦点和读屏等适用边界。\n3. 提供步骤、预期/实际、截图或测试输出；截图仅限真实观察，无法实测须说清原因。\n4. 阻断缺陷交 @engineer，设计问题交 @ux；仅在关键场景实测通过后先在 Thread 独立回复一行 SIGN-OFF 与证据，再调用 workspace_merge_pr(qaVerdict=\"SIGN-OFF\")。安全确认模式下该工具会要求主人在 Thread 面板手动确认合入。\n"
+        try oldQASkill.write(to: qaSkillFile, atomically: true, encoding: .utf8)
+        let customSkillFile = paths.agentHomeDir(wsID, agentID: customized.id).appendingPathComponent("skills/role-qa/SKILL.md")
+        let customSkill = "---\nname: role-qa\ndescription: custom\n---\n\n# My Custom QA SOP\n"
+        try customSkill.write(to: customSkillFile, atomically: true, encoding: .utf8)
+        try paths.ensureAgentHome(wsID, member: unmodified, instruction: migratedInst ?? "", presetID: "qa")
+        try paths.ensureAgentHome(wsID, member: customized, instruction: customInstruction, presetID: "qa")
+        let upgradedQASkill = try String(contentsOf: qaSkillFile, encoding: .utf8)
+        let preservedCustomSkill = try String(contentsOf: customSkillFile, encoding: .utf8)
+        precondition(upgradedQASkill == BuiltinAgentSkills.markdown(for: "role-qa"),
+                     "Legacy unmodified role-qa SKILL.md did not upgrade")
+        precondition(preservedCustomSkill == customSkill,
+                     "User customized role-qa SKILL.md was overwritten")
+    }
+
+    static func localFolderWorkspace(_ paths: WorkspacePaths) async throws {
+        let fm = FileManager.default
+        let db = try ChatDatabase(paths: paths)
+        let appLog = AppLogStore(paths: paths)
+        let git = GitWorktreeManager(db: db, paths: paths, appLog: appLog)
+
+        // 1. Validation rejects missing path, regular file, and SFMule managed directory.
+        let externalRoot = paths.baseURL.deletingLastPathComponent().appendingPathComponent("sfmule-user-project-\(UUID().uuidString.prefix(8))", isDirectory: true)
+        try fm.createDirectory(at: externalRoot, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: externalRoot) }
+        let markerFile = externalRoot.appendingPathComponent("README.md")
+        try "user code".write(to: markerFile, atomically: true, encoding: .utf8)
+        let pngFile = externalRoot.appendingPathComponent("screen.png")
+        try Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]).write(to: pngFile)
+
+        for badPath in [externalRoot.appendingPathComponent("missing").path, markerFile.path, paths.workspacesDir.path] {
+            do {
+                _ = try await git.createLocalFolderWorkspace(folderPath: badPath, explicitName: nil)
+                preconditionFailure("Accepted invalid local folder path: \(badPath)")
+            } catch {}
+        }
+
+        // 2. Creation, persistence, and no worktrees directory.
+        let ws = try await git.createLocalFolderWorkspace(folderPath: externalRoot.path, explicitName: "My Local App")
+        precondition(ws.mode == .localFolder && ws.isLocalFolder && !ws.usesWorktrees && ws.isConfigured)
+        precondition(ws.workingDirectoryPath == externalRoot.standardizedFileURL.path && ws.defaultBranch.isEmpty && ws.gitURL.isEmpty)
+        precondition(!fm.fileExists(atPath: paths.worktreesDir(ws.id).path), "Local folder created unused worktrees directory")
+        let reopened = try ChatDatabase(paths: paths)
+        let reloaded = try await reopened.listWorkspaces().first(where: { $0.id == ws.id })
+        precondition(reloaded?.mode == .localFolder && reloaded?.workingDirectoryPath == externalRoot.standardizedFileURL.path)
+
+        // 3. No thread worktree created.
+        let channel = try await db.listChannels(workspaceID: ws.id)[0]
+        let (qa, _) = try await db.createAgent(workspaceID: ws.id, presetID: "qa", username: "qa", displayName: "QA",
+            provider: .copilot, model: "fixture", instruction: "")
+        let root = try await db.postMessage(channelID: channel.id, authorID: ChatDatabase.localHumanID, body: "@qa inspect local dir")
+        let wt = try await git.ensureThreadWorktree(workspace: ws, channelID: channel.id, threadID: root.id, title: root.body)
+        let worktrees = try await db.listWorktrees(workspaceID: ws.id)
+        precondition(wt == nil && worktrees.isEmpty, "Local folder created a worktree")
+
+        // 4. MCP bridge omits/rejects PR tools for local folder, exposes mode context, and allows local-folder image attachments.
+        let mcp = MCPBridgeHandler(db: db, git: git, paths: paths)
+        await mcp.setPermissionMode(.allowAll)
+        func rpc(_ method: String, _ params: [String: Any], workspaceID: String = ws.id) async throws -> [String: Any] {
+            let body = try JSONSerialization.data(withJSONObject: ["jsonrpc": "2.0", "id": 1, "method": method, "params": params])
+            let (_, data) = await mcp.handleRequest(body: body, query: ["agentId": qa.id, "workspaceId": workspaceID, "threadId": "\(root.id)"], headers: [:])
+            return (try JSONSerialization.jsonObject(with: data) as? [String: Any]) ?? [:]
+        }
+        func toolJSON(_ name: String, _ args: [String: Any] = [:]) async throws -> [String: Any] {
+            let resp = try await rpc("tools/call", ["name": name, "arguments": args])
+            let text = (((resp["result"] as? [String: Any])?["content"] as? [[String: Any]])?.first?["text"] as? String) ?? "{}"
+            return (try JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any]) ?? [:]
+        }
+        let localTools = (((try await rpc("tools/list", [:])["result"] as? [String: Any])?["tools"] as? [[String: Any]]) ?? []).compactMap { $0["name"] as? String }
+        precondition(!localTools.contains("workspace_submit_pr") && !localTools.contains("workspace_merge_pr"), "Local folder exposed PR tools")
+        let gitWS = try await db.createWorkspaceRecord(id: "git-mode-check", name: "Git", shortName: "GT", mode: .gitWorktree,
+            gitURL: "https://example.com/repo.git", defaultBranch: "main", rootPath: paths.workspaceRoot("git-mode-check").path,
+            repoPath: paths.repoDir("git-mode-check").path)
+        let gitTools = (((try await rpc("tools/list", [:], workspaceID: gitWS.id)["result"] as? [String: Any])?["tools"] as? [[String: Any]]) ?? []).compactMap { $0["name"] as? String }
+        precondition(gitTools.contains("workspace_submit_pr") && gitTools.contains("workspace_merge_pr"), "Git workspace lost PR tools")
+        for prTool in ["workspace_submit_pr", "workspace_merge_pr"] {
+            let out = try await toolJSON(prTool, prTool == "workspace_merge_pr" ? ["qaVerdict": "SIGN-OFF"] : [:])
+            precondition((out["ok"] as? Bool) == false && ((out["error"] as? String)?.contains("本地目录模式") == true))
+        }
+        let ctx = try await toolJSON("workspace_get_context")
+        precondition((ctx["mode"] as? String) == "localFolder" && (ctx["usesWorktrees"] as? Bool) == false
+                     && (ctx["workingDirectory"] as? String) == externalRoot.standardizedFileURL.path)
+        let imgReply = try await toolJSON("chat_reply_thread", ["channelId": channel.id, "threadId": root.id, "body": "screenshot", "imagePaths": ["screen.png"]])
+        precondition((imgReply["ok"] as? Bool) == true, "Local folder screenshot attachment rejected: \(imgReply)")
+
+        // 5. AgentSupervisor runs directly in local folder with single-directory no-auto-git prompt.
+        let logs = AgentLogFileStore(paths: paths)
+        let adapter = CoalescingFixtureAdapter()
+        await adapter.releaseFirstTurn()
+        let supervisor = AgentSupervisor(
+            db: db, paths: paths, logStore: logs, appLog: appLog, git: git,
+            keepAwake: PowerKeepAwake(), adapters: [.copilot: adapter],
+            cliSessionsDirectory: paths.baseURL.appendingPathComponent("local-folder-cli")
+        )
+        await supervisor.handleIncomingMessage(root)
+        try await adapter.waitForCompleted(1)
+        _ = try await waitForStatus(.idle, store: logs, workspaceID: ws.id, agentID: qa.id)
+        let prompts = await adapter.prompts
+        let cwds = await adapter.workingDirectories
+        precondition(cwds.first?.standardizedFileURL.path == externalRoot.standardizedFileURL.path, "Supervisor did not run in local folder")
+        precondition(prompts.first?.contains("本地目录模式") == true && prompts.first?.contains("禁止自动 git commit/push") == true)
+
+        // 6. CLI history recovery accepts cwd == local folder.
+        let histID = UUID().uuidString
+        let histDir = paths.baseURL.appendingPathComponent("local-history/\(histID)")
+        try fm.createDirectory(at: histDir, withIntermediateDirectories: true)
+        let histEvents: [[String: Any]] = [
+            ["type": "session.start", "timestamp": "2026-12-20T00:00:00Z", "data": ["sessionId": histID, "context": ["cwd": externalRoot.path]]],
+            ["type": "user.message", "timestamp": "2026-12-20T00:00:01Z", "data": ["content": "你是 SFMule 本地 Slack 工作区「My Local App」中的 @qa（QA · QA）。\n当前 Thread #\(root.id) 近期对话：\nhi"]],
+        ]
+        var histData = Data()
+        for e in histEvents { histData.append(try JSONSerialization.data(withJSONObject: e)); histData.append(0x0A) }
+        try histData.write(to: histDir.appendingPathComponent("events.jsonl"))
+        let verified = try await logs.inspectCLIHistory(directory: histDir, workspaceName: ws.name, username: "qa",
+                                                        workspaceID: ws.id, workingDirectory: externalRoot)
+        precondition(verified.threadID == root.id)
+
+        // 7. Deleting local-folder workspace deletes SFMule metadata only and leaves user's local folder intact.
+        try await git.deleteWorkspace(id: ws.id)
+        let trashedCopy = fm.homeDirectoryForCurrentUser.appendingPathComponent(".Trash/\(ws.id)")
+        try? fm.removeItem(at: trashedCopy)
+        let remainingWorkspaces = try await db.listWorkspaces()
+        let preservedContent = try String(contentsOf: markerFile, encoding: .utf8)
+        precondition(!remainingWorkspaces.contains(where: { $0.id == ws.id }))
+        precondition(!fm.fileExists(atPath: paths.workspaceRoot(ws.id).path))
+        precondition(fm.fileExists(atPath: markerFile.path) && preservedContent == "user code",
+                     "Deleting local-folder workspace modified or removed user directory!")
+
+        // 8. Legacy workspaces table without `mode` column migrates cleanly to `.gitWorktree`.
+        let legacyRoot = paths.baseURL.appendingPathComponent("legacy-mode-migration", isDirectory: true)
+        let legacyPaths = WorkspacePaths(baseURL: legacyRoot)
+        try legacyPaths.ensureBaseDirs()
+        do {
+            let raw = try SQLiteHandle(path: legacyPaths.databaseURL.path)
+            try raw.exec("""
+            CREATE TABLE workspaces (
+              id TEXT PRIMARY KEY, name TEXT NOT NULL, shortName TEXT NOT NULL,
+              gitURL TEXT NOT NULL DEFAULT '', defaultBranch TEXT NOT NULL DEFAULT 'main',
+              rootPath TEXT NOT NULL, repoPath TEXT, status TEXT NOT NULL DEFAULT 'ready',
+              error TEXT, createdAt TEXT NOT NULL, updatedAt TEXT NOT NULL
+            );
+            INSERT INTO workspaces(id, name, shortName, gitURL, defaultBranch, rootPath, repoPath, status, error, createdAt, updatedAt)
+            VALUES ('ws-old', 'OldRepo', 'OR', 'https://example.com/old.git', 'main', '/tmp/ws-old', '/tmp/ws-old/repo', 'ready', NULL, '2026-12-19T10:00:00Z', '2026-12-19T10:00:00Z');
+            """)
+        }
+        let migratedDB = try ChatDatabase(paths: legacyPaths)
+        let migratedWS = try await migratedDB.listWorkspaces().first(where: { $0.id == "ws-old" })
+        precondition(migratedWS?.mode == .gitWorktree && migratedWS?.usesWorktrees == true && migratedWS?.name == "OldRepo",
+                     "Legacy workspaces table failed to migrate to .gitWorktree")
+    }
+
     static func waitForStatus(_ status: AgentSessionStatus, store: AgentLogFileStore,
                               workspaceID: String, agentID: String) async throws -> AgentSession {
         for _ in 0..<250 {
@@ -498,6 +681,7 @@ actor FailingFixtureAdapter: AgentRuntimeAdapter {
 actor CoalescingFixtureAdapter: AgentRuntimeAdapter {
     nonisolated let provider: CLIProviderKind = .copilot
     var prompts: [String] = []
+    var workingDirectories: [URL] = []
     private var completed = 0
     private var countsByAgent: [String: Int] = [:]
     private var allowFirst = false
@@ -533,6 +717,7 @@ actor CoalescingFixtureAdapter: AgentRuntimeAdapter {
     func runTurn(_ request: AgentTurnRequest, onActivity: @escaping @Sendable (String) -> Void,
                  onLog: @escaping @Sendable (AgentLogRecord) async throws -> Void) async throws -> AgentTurnResult {
         prompts.append(request.prompt)
+        workingDirectories.append(request.workingDirectory)
         countsByAgent[request.agent.id, default: 0] += 1
         let turnNumber = prompts.count
         let sid = "coalesce-\(request.agent.id)-\(request.threadID)"

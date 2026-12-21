@@ -48,8 +48,22 @@ extension ChatDatabase {
         SQLValue.bindText(stmt, 8, SQLValue.iso(Date())); SQLValue.bindText(stmt, 9, clientID)
         guard sqlite3_step(stmt) == SQLITE_DONE else { throw StoreError.sqlite(sql.lastError()) }
         let msg = try getMessage(id: sql.lastInsertRowID())
+        _ = try? syncThreadDocument(workspaceID: wsID, channelID: channelID, threadID: threadID ?? msg.id)
         _ = try recordEvent(workspaceID: wsID, type: "message.created", payloadJSON: SQLValue.encodeJSON(msg))
         return msg
+    }
+
+    func syncThreadDocument(workspaceID: String, channelID: String, threadID: Int64) throws -> ThreadProjection {
+        let root = try getMessage(id: threadID)
+        let stmt = try sql.prepare("SELECT id FROM messages WHERE channelID = ? AND threadID = ? ORDER BY id ASC LIMIT 500")
+        defer { sqlite3_finalize(stmt) }
+        SQLValue.bindText(stmt, 1, channelID)
+        SQLValue.bindInt64(stmt, 2, threadID)
+        var ids: [Int64] = []
+        while sqlite3_step(stmt) == SQLITE_ROW { ids.append(SQLValue.int64(stmt, 0)) }
+        let replies = try ids.map { try getMessage(id: $0) }
+        let members = try listMembers(workspaceID: workspaceID)
+        return try ThreadDocumentStore.write(paths: paths, workspaceID: workspaceID, root: root, replies: replies, members: members)
     }
 
     func getMessage(id: Int64) throws -> ChatMessage {

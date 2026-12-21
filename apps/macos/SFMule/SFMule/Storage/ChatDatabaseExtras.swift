@@ -2,6 +2,25 @@ import Foundation
 import SQLite3
 
 extension ChatDatabase {
+    func preferredMentionMessageID(thread: ChatMessage, memberID: String) throws -> Int64? {
+        let stmt = try sql.prepare("""
+        SELECT m.id FROM messages m
+        WHERE m.channelID = ? AND (m.id = ? OR m.threadID = ?) AND m.authorID != ? AND m.mentions LIKE ?
+        ORDER BY EXISTS(SELECT 1 FROM mention_reads r WHERE r.memberID = ? AND r.messageID = m.id), m.id DESC
+        LIMIT 1
+        """)
+        defer { sqlite3_finalize(stmt) }
+        SQLValue.bindText(stmt, 1, thread.channelID)
+        SQLValue.bindInt64(stmt, 2, thread.id); SQLValue.bindInt64(stmt, 3, thread.id)
+        SQLValue.bindText(stmt, 4, memberID); SQLValue.bindText(stmt, 5, "%\"\(memberID)\"%")
+        SQLValue.bindText(stmt, 6, memberID)
+        switch sqlite3_step(stmt) {
+        case SQLITE_ROW: return SQLValue.int64(stmt, 0)
+        case SQLITE_DONE: return nil
+        default: throw StoreError.sqlite(sql.lastError())
+        }
+    }
+
     func listMentions(memberID: String, workspaceID: String) throws -> [MentionItem] {
         let stmt = try sql.prepare("""
         SELECT m.id, c.name, EXISTS(SELECT 1 FROM mention_reads r WHERE r.memberID = ? AND r.messageID = m.id) AS isRead
@@ -66,6 +85,108 @@ extension ChatDatabase {
         SQLValue.bindText(stmt, 3, workspaceID); SQLValue.bindText(stmt, 4, memberID)
         SQLValue.bindText(stmt, 5, "%\"\(memberID)\"%")
         guard sqlite3_step(stmt) == SQLITE_DONE else { throw StoreError.sqlite(sql.lastError()) }
+    }
+
+    func listWorkspaceThreads(workspaceID: String, memberID: String, limit: Int = 80) throws -> ThreadInboxPage {
+        let cap = max(1, min(limit, 200))
+        let mentionPattern = "%\"\(memberID)\"%"
+        let stmt = try sql.prepare("""
+        SELECT m.id,
+               COALESCE((SELECT MAX(r.id) FROM messages r WHERE r.channelID = m.channelID AND r.threadID = m.id), m.id) AS latestID,
+               COALESCE((SELECT MAX(x.id) FROM messages x WHERE x.channelID = m.channelID AND (x.id = m.id OR x.threadID = m.id) AND x.authorID != ?), 0) AS latestNonSelfID,
+               (SELECT tr.lastReadMessageID FROM thread_reads tr WHERE tr.memberID = ? AND tr.threadID = m.id) AS lastReadID,
+               EXISTS(SELECT 1 FROM messages x WHERE x.channelID = m.channelID AND (x.id = m.id OR x.threadID = m.id)
+                      AND x.authorID != ? AND x.mentions LIKE ?) AS hasAnyMention,
+               EXISTS(SELECT 1 FROM messages x WHERE x.channelID = m.channelID AND (x.id = m.id OR x.threadID = m.id)
+                      AND x.authorID != ? AND x.mentions LIKE ?
+                      AND NOT EXISTS(SELECT 1 FROM mention_reads mr WHERE mr.memberID = ? AND mr.messageID = x.id)) AS hasUnreadMention
+        FROM messages m
+        JOIN channels c ON c.id = m.channelID
+        WHERE c.workspaceID = ? AND m.threadID IS NULL
+        ORDER BY latestID DESC
+        LIMIT ?
+        """)
+        defer { sqlite3_finalize(stmt) }
+        SQLValue.bindText(stmt, 1, memberID); SQLValue.bindText(stmt, 2, memberID)
+        SQLValue.bindText(stmt, 3, memberID); SQLValue.bindText(stmt, 4, mentionPattern)
+        SQLValue.bindText(stmt, 5, memberID); SQLValue.bindText(stmt, 6, mentionPattern)
+        SQLValue.bindText(stmt, 7, memberID); SQLValue.bindText(stmt, 8, workspaceID)
+        SQLValue.bindInt64(stmt, 9, Int64(cap + 1))
+
+        var rows: [(rootID: Int64, latestID: Int64, latestNonSelfID: Int64, lastReadID: Int64?, hasAnyMention: Bool, hasUnreadMention: Bool)] = []
+        while sqlite3_step(stmt) == SQLITE_ROW {
+            rows.append((
+                SQLValue.int64(stmt, 0), SQLValue.int64(stmt, 1), SQLValue.int64(stmt, 2),
+                SQLValue.optInt64(stmt, 3), SQLValue.int64(stmt, 4) != 0, SQLValue.int64(stmt, 5) != 0
+            ))
+        }
+        let hasMore = rows.count > cap
+        var items: [ThreadInboxItem] = []
+        for row in rows.prefix(cap) {
+            let root = try getMessage(id: row.rootID)
+            let latest = row.latestID == row.rootID ? root : try getMessage(id: row.latestID)
+            let unread: Bool
+            if row.lastReadID == -1 { unread = true }
+            else if row.latestNonSelfID == 0 { unread = false }
+            else { unread = (row.lastReadID ?? 0) < row.latestNonSelfID }
+            let snippet = latest.body.components(separatedBy: .newlines)
+                .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                .first(where: { !$0.isEmpty }) ?? ""
+            var participants = root.threadPreview?.participantIDs ?? []
+            if !participants.contains(root.authorID) { participants.append(root.authorID) }
+            items.append(ThreadInboxItem(
+                root: root, latestMessageID: row.latestID, latestActivityAt: latest.createdAt,
+                latestAuthorID: latest.authorID, latestSnippet: String(snippet.prefix(120)),
+                participantIDs: participants, hasUnread: unread,
+                hasUnreadMention: row.hasUnreadMention, hasAnyMention: row.hasAnyMention
+            ))
+        }
+        return ThreadInboxPage(threads: items, hasMore: hasMore)
+    }
+
+    func setThreadRead(memberID: String, workspaceID: String, threadID: Int64, read: Bool) throws {
+        let root = try getMessage(id: threadID)
+        guard root.threadID == nil, try channelWorkspaceID(root.channelID) == workspaceID else {
+            throw StoreError.invalid("话题不属于当前工作区")
+        }
+        let targetReadID: Int64
+        if read {
+            let maxStmt = try sql.prepare("SELECT COALESCE(MAX(id), ?) FROM messages WHERE channelID = ? AND (id = ? OR threadID = ?)")
+            defer { sqlite3_finalize(maxStmt) }
+            SQLValue.bindInt64(maxStmt, 1, threadID); SQLValue.bindText(maxStmt, 2, root.channelID)
+            SQLValue.bindInt64(maxStmt, 3, threadID); SQLValue.bindInt64(maxStmt, 4, threadID)
+            targetReadID = sqlite3_step(maxStmt) == SQLITE_ROW ? SQLValue.int64(maxStmt, 0) : threadID
+        } else {
+            targetReadID = -1
+        }
+        let stmt = try sql.prepare("""
+        INSERT INTO thread_reads(memberID, threadID, lastReadMessageID, readAt) VALUES (?, ?, ?, ?)
+        ON CONFLICT(memberID, threadID) DO UPDATE SET lastReadMessageID = excluded.lastReadMessageID, readAt = excluded.readAt
+        """)
+        defer { sqlite3_finalize(stmt) }
+        SQLValue.bindText(stmt, 1, memberID); SQLValue.bindInt64(stmt, 2, threadID)
+        SQLValue.bindInt64(stmt, 3, targetReadID); SQLValue.bindText(stmt, 4, SQLValue.iso(Date()))
+        guard sqlite3_step(stmt) == SQLITE_DONE else { throw StoreError.sqlite(sql.lastError()) }
+        if read {
+            try markThreadMentionsRead(memberID: memberID, channelID: root.channelID, threadID: threadID)
+        }
+    }
+
+    func markAllThreadsRead(memberID: String, workspaceID: String) throws {
+        let now = SQLValue.iso(Date())
+        let stmt = try sql.prepare("""
+        INSERT INTO thread_reads(memberID, threadID, lastReadMessageID, readAt)
+        SELECT ?, m.id,
+               COALESCE((SELECT MAX(r.id) FROM messages r WHERE r.channelID = m.channelID AND r.threadID = m.id), m.id),
+               ?
+        FROM messages m JOIN channels c ON c.id = m.channelID
+        WHERE c.workspaceID = ? AND m.threadID IS NULL
+        ON CONFLICT(memberID, threadID) DO UPDATE SET lastReadMessageID = excluded.lastReadMessageID, readAt = excluded.readAt
+        """)
+        defer { sqlite3_finalize(stmt) }
+        SQLValue.bindText(stmt, 1, memberID); SQLValue.bindText(stmt, 2, now); SQLValue.bindText(stmt, 3, workspaceID)
+        guard sqlite3_step(stmt) == SQLITE_DONE else { throw StoreError.sqlite(sql.lastError()) }
+        try markAllMentionsRead(memberID: memberID, workspaceID: workspaceID)
     }
 
     func upsertWorktree(_ wt: ThreadWorktree) throws -> ThreadWorktree {

@@ -4,8 +4,13 @@ import Observation
 
 enum NavTab: String, CaseIterable {
     case chat
-    case mentions
     case agents
+}
+
+enum InboxFilter: String, CaseIterable {
+    case all = "全部"
+    case unread = "未读"
+    case mentions = "@我"
 }
 
 @Observable
@@ -32,11 +37,20 @@ final class AppStore {
     var agentStates: [String: AgentLiveState] = [:]
     var channelMessages: [ChatMessage] = []
     var channelHasMore = false
+    var inboxThreads: [ThreadInboxItem] = []
+    var inboxHasMore = false
+    var inboxLimit = 80
+    var inboxFilter: InboxFilter = .all
     var openThreadRoot: ChatMessage?
     var threadReplies: [ChatMessage] = []
     var threadHasMore = false
-    var highlightedMessageID: Int64?
+    private(set) var highlightedMessageID: Int64?
     var quoteTarget: ChatMessage?
+    var showDiffInspector = true
+    var inspectorTab: InspectorTab = .diff
+    var inspectorAgentID: String?
+    var activeThreadChangedFileCount = 0
+    var composingNewThread = false
     var mentions: [MentionItem] = []
     var selectedAgentID: String?
     var activeTab: NavTab = .chat
@@ -83,6 +97,7 @@ final class AppStore {
     private var stoppingAgents: Set<String> = []
 
     private var eventTask: Task<Void, Never>?
+    private var highlightExpiryTask: Task<Void, Never>?
 
     init(paths: WorkspacePaths = WorkspacePaths()) {
         self.paths = paths
@@ -119,9 +134,11 @@ final class AppStore {
     }
 
     var activeWorkspace: Workspace? { workspaces.first(where: { $0.id == activeWorkspaceID }) }
-    var hasGitWorkspace: Bool { workspaces.contains { !($0.repoPath ?? "").isEmpty } }
+    var hasConfiguredWorkspace: Bool { workspaces.contains(where: \.isConfigured) }
     var selectedChannel: Channel? { channels.first(where: { $0.id == selectedChannelID }) }
     var unreadMentionCount: Int { mentions.filter(\.unread).count }
+    var unreadThreadCount: Int { inboxThreads.filter { $0.hasUnread || $0.hasUnreadMention }.count }
+    var unreadMentionThreadCount: Int { inboxThreads.filter(\.hasUnreadMention).count }
     var agents: [Member] { members.filter { $0.kind == .agent } }
 
     func bootstrap() async {
@@ -248,6 +265,18 @@ final class AppStore {
         return ws
     }
 
+    func createLocalFolderWorkspace(folderPath: String, name: String) async throws -> Workspace {
+        guard deletingWorkspaceID == nil, !workspaceCreationInProgress else {
+            throw StoreError.invalid("请等待当前工作区操作完成")
+        }
+        workspaceCreationInProgress = true
+        defer { workspaceCreationInProgress = false }
+        let ws = try await git.createLocalFolderWorkspace(folderPath: folderPath, explicitName: name)
+        workspaces = try await db.listWorkspaces()
+        pendingSetupWorkspaceID = ws.id
+        return ws
+    }
+
     func beginWorkspaceConfiguration(_ id: String) throws {
         guard deletingWorkspaceID != id, workspaces.contains(where: { $0.id == id }),
               workspaceConfigurationEdits.insert(id).inserted else {
@@ -275,14 +304,15 @@ final class AppStore {
             selectedChannelID = nil
             selectedAgentID = nil
             openThreadRoot = nil
-            highlightedMessageID = nil
+            setMessageHighlight(nil)
             quoteTarget = nil
             channels = []; members = []; agentConfigs = []; agentUsages = [:]; mentions = []
             channelMessages = []; threadReplies = []; channelHasMore = false; threadHasMore = false
+            inboxThreads = []; inboxHasMore = false
             showAddAgent = false
             statusBanner = nil
             activeTab = .chat
-            if let next = workspaces.first(where: { !($0.repoPath ?? "").isEmpty }) ?? workspaces.first {
+            if let next = workspaces.first(where: \.isConfigured) ?? workspaces.first {
                 await switchWorkspace(next.id)
             } else {
                 relaunchFullOnboarding()
@@ -336,7 +366,7 @@ final class AppStore {
     }
 
     func provisionWorktree(for root: ChatMessage) async throws {
-        guard let ws = activeWorkspace else { return }
+        guard let ws = activeWorkspace, ws.usesWorktrees else { return }
         _ = try await git.ensureThreadWorktree(workspace: ws, channelID: root.channelID, threadID: root.id, title: root.body)
     }
 
@@ -345,22 +375,22 @@ final class AppStore {
         if activeWorkspaceID != workspaceID { agentUsages = [:] }
         activeWorkspaceID = workspaceID
         openThreadRoot = nil
-        highlightedMessageID = nil
+        setMessageHighlight(nil)
         threadReplies = []
         quoteTarget = nil
+        inboxLimit = 80
+        composingNewThread = false
         do {
             let loadedChannels = try await db.listChannels(workspaceID: workspaceID)
             let loadedMembers = try await db.listMembers(workspaceID: workspaceID)
             let loadedConfigs = try await db.listAgentConfigs(workspaceID: workspaceID)
-            let loadedMentions = try await db.listMentions(memberID: ChatDatabase.localHumanID, workspaceID: workspaceID)
             guard activeWorkspaceID == workspaceID else { return }
             channels = loadedChannels; members = loadedMembers; agentConfigs = loadedConfigs
-            mentions = loadedMentions
             selectedAgentID = nil
-            if let general = channels.first(where: { $0.name == "general" }) ?? channels.first {
-                await selectChannel(general.id)
-            } else {
-                selectedChannelID = nil; channelMessages = []
+            selectedChannelID = loadedChannels.first(where: { $0.name == "general" })?.id ?? loadedChannels.first?.id
+            await refreshInbox(workspaceID: workspaceID)
+            if let firstThread = inboxThreads.first {
+                await openThread(firstThread.root)
             }
             await refreshAgentUsages(workspaceID: workspaceID)
         } catch {
@@ -368,13 +398,69 @@ final class AppStore {
         }
     }
 
+    func refreshInbox(workspaceID: String? = nil) async {
+        guard let wsID = workspaceID ?? activeWorkspaceID else { return }
+        do {
+            let page = try await db.listWorkspaceThreads(workspaceID: wsID, memberID: ChatDatabase.localHumanID, limit: inboxLimit)
+            let loadedMentions = try await db.listMentions(memberID: ChatDatabase.localHumanID, workspaceID: wsID)
+            guard activeWorkspaceID == wsID else { return }
+            inboxThreads = page.threads
+            inboxHasMore = page.hasMore
+            mentions = loadedMentions
+        } catch {
+            statusBanner = error.localizedDescription
+        }
+    }
+
+    func loadMoreInboxThreads() async {
+        inboxLimit += 60
+        await refreshInbox()
+    }
+
+    func setThreadRead(_ threadID: Int64, read: Bool) async {
+        guard let wsID = activeWorkspaceID else { return }
+        do {
+            try await db.setThreadRead(memberID: ChatDatabase.localHumanID, workspaceID: wsID, threadID: threadID, read: read)
+            await refreshInbox(workspaceID: wsID)
+        } catch { statusBanner = error.localizedDescription }
+    }
+
+    func markAllThreadsRead() async {
+        guard let wsID = activeWorkspaceID else { return }
+        do {
+            try await db.markAllThreadsRead(memberID: ChatDatabase.localHumanID, workspaceID: wsID)
+            await refreshInbox(workspaceID: wsID)
+        } catch { statusBanner = error.localizedDescription }
+    }
+
+    func openThreadMarkdownInFinder(threadID: Int64) async {
+        guard let wsID = activeWorkspaceID, let root = openThreadRoot ?? inboxThreads.first(where: { $0.id == threadID })?.root else { return }
+        if let proj = try? await db.syncThreadDocument(workspaceID: wsID, channelID: root.channelID, threadID: threadID) {
+            revealInFinder(proj.url.path)
+        } else {
+            revealInFinder(paths.threadMarkdownURL(wsID, threadID: threadID).path)
+        }
+    }
+
     func selectChannel(_ channelID: String) async {
         selectedChannelID = channelID
+        await refreshInbox()
+    }
+
+    func startNewThread() {
+        activeTab = .chat
+        composingNewThread = true
         openThreadRoot = nil
-        highlightedMessageID = nil
+        setMessageHighlight(nil)
         threadReplies = []
         quoteTarget = nil
-        await loadChannelMessages(before: nil)
+        activeThreadChangedFileCount = 0
+    }
+
+    func inspectAgentInRightPane(_ agentID: String) {
+        inspectorAgentID = agentID
+        inspectorTab = .runtime
+        showDiffInspector = true
     }
 
     func loadChannelMessages(before: Int64?) async {
@@ -388,18 +474,75 @@ final class AppStore {
         } catch { statusBanner = error.localizedDescription }
     }
 
-    func openThread(_ root: ChatMessage) async {
-        if openThreadRoot?.id != root.id {
+    func openThread(_ root: ChatMessage, focusing messageID: Int64? = nil) async {
+        let changed = openThreadRoot?.id != root.id
+        if changed {
             threadReplies = []
             threadHasMore = false
+            if activeWorkspace?.isLocalFolder != true { activeThreadChangedFileCount = 0 }
         }
+        selectedChannelID = root.channelID
+        composingNewThread = false
         openThreadRoot = root
-        highlightedMessageID = nil
+        setMessageHighlight(nil)
         quoteTarget = nil
+        var hadUnread = false
+        let idx = inboxThreads.firstIndex(where: { $0.id == root.id })
+        if let idx {
+            hadUnread = inboxThreads[idx].hasUnread || inboxThreads[idx].hasUnreadMention
+            inboxThreads[idx].hasUnread = false
+            inboxThreads[idx].hasUnreadMention = false
+        }
         await loadThreadReplies(before: nil)
-        try? await db.markThreadMentionsRead(memberID: ChatDatabase.localHumanID, channelID: root.channelID, threadID: root.id)
+        guard openThreadRoot?.id == root.id else { return }
+        if let messageID { await focusMessage(messageID, in: root) }
+        guard openThreadRoot?.id == root.id else { return }
         if let wsID = activeWorkspaceID {
-            mentions = (try? await db.listMentions(memberID: ChatDatabase.localHumanID, workspaceID: wsID)) ?? mentions
+            if hadUnread || idx == nil {
+                try? await db.setThreadRead(memberID: ChatDatabase.localHumanID, workspaceID: wsID, threadID: root.id, read: true)
+            }
+            if !FileManager.default.fileExists(atPath: paths.threadMarkdownURL(wsID, threadID: root.id).path) {
+                Task { [db] in
+                    _ = try? await db.syncThreadDocument(workspaceID: wsID, channelID: root.channelID, threadID: root.id)
+                }
+            }
+        }
+    }
+
+    func openMentionThread(_ root: ChatMessage) async {
+        guard let workspaceID = activeWorkspaceID else { return }
+        do {
+            let target = try await db.preferredMentionMessageID(thread: root, memberID: ChatDatabase.localHumanID)
+            guard activeWorkspaceID == workspaceID else { return }
+            await openThread(root, focusing: target)
+        } catch { statusBanner = error.localizedDescription }
+    }
+
+    private func focusMessage(_ messageID: Int64, in root: ChatMessage) async {
+        if messageID != root.id {
+            while openThreadRoot?.id == root.id, threadHasMore,
+                  let first = threadReplies.first?.id, messageID < first {
+                await loadThreadReplies(before: first)
+                guard threadReplies.first?.id != first else { break }
+            }
+        }
+        guard openThreadRoot?.id == root.id else { return }
+        if messageID == root.id || threadReplies.contains(where: { $0.id == messageID }) {
+            setMessageHighlight(messageID)
+        } else {
+            statusBanner = "未能定位此消息，请重试"
+        }
+    }
+
+    private func setMessageHighlight(_ messageID: Int64?) {
+        highlightExpiryTask?.cancel()
+        highlightedMessageID = messageID
+        highlightExpiryTask = nil
+        guard messageID != nil else { return }
+        highlightExpiryTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(4))
+            guard !Task.isCancelled else { return }
+            self?.setMessageHighlight(nil)
         }
     }
 
@@ -459,24 +602,12 @@ final class AppStore {
         }
         activeTab = .chat
         if selectedChannelID != chID { await selectChannel(chID) }
-        await openThread(root)
-        do {
-            let messageID = link.messageID
-            guard let target = try? await db.getMessage(id: messageID),
-                  target.channelID == chID, target.id == rootID || target.threadID == rootID else {
-                statusBanner = "此消息已删除或不属于该话题"; return
-            }
-            while threadHasMore, let first = threadReplies.first?.id, messageID < first {
-                let before = first
-                await loadThreadReplies(before: before)
-                guard threadReplies.first?.id != before else { break }
-            }
-            if target.id == rootID || threadReplies.contains(where: { $0.id == messageID }) {
-                highlightedMessageID = messageID
-            } else {
-                statusBanner = "未能定位此消息，请重试"
-            }
+        let messageID = link.messageID
+        guard let target = try? await db.getMessage(id: messageID),
+              target.channelID == chID, target.id == rootID || target.threadID == rootID else {
+            statusBanner = "此消息已删除或不属于该话题"; return
         }
+        await openThread(root, focusing: messageID)
     }
 
     func loadThreadReplies(before: Int64?) async {
@@ -492,15 +623,28 @@ final class AppStore {
 
     @discardableResult
     func sendMessage(body: String, threadID: Int64?, replyToID: Int64?, attachments: [MessageAttachment]) async -> Bool {
-        guard let chID = selectedChannelID else { statusBanner = "未选择频道"; return false }
+        let chID: String
+        if let tid = threadID, let root = openThreadRoot, root.id == tid {
+            chID = root.channelID
+        } else if let current = selectedChannelID ?? channels.first?.id {
+            chID = current
+        } else {
+            statusBanner = "工作区尚未就绪"; return false
+        }
         do {
             let msg = try await db.postMessage(
                 channelID: chID, threadID: threadID, replyToID: replyToID,
                 authorID: ChatDatabase.localHumanID, body: body, attachments: attachments
             )
             quoteTarget = nil
-            if threadID == nil, let ws = activeWorkspace, ws.repoPath != nil {
-                Task { _ = try? await self.git.ensureThreadWorktree(workspace: ws, channelID: msg.channelID, threadID: msg.id, title: msg.body) }
+            if threadID == nil {
+                if let ws = activeWorkspace, ws.usesWorktrees {
+                    Task { _ = try? await self.git.ensureThreadWorktree(workspace: ws, channelID: msg.channelID, threadID: msg.id, title: msg.body) }
+                }
+                await openThread(msg)
+            } else if let wsID = activeWorkspaceID {
+                try? await db.setThreadRead(memberID: ChatDatabase.localHumanID, workspaceID: wsID, threadID: threadID!, read: true)
+                await refreshInbox(workspaceID: wsID)
             }
             Task { await supervisor.handleIncomingMessage(msg) }
             return true
@@ -541,7 +685,7 @@ final class AppStore {
     func copyAttachment(from sourceURL: URL) -> MessageAttachment? {
         guard let wsID = activeWorkspaceID, deletingWorkspaceID != wsID else { return nil }
         do {
-            try paths.ensureWorkspaceDirs(wsID)
+            try paths.ensureWorkspaceDirs(wsID, includeWorktrees: activeWorkspace?.usesWorktrees ?? true)
             let id = "att-\(UUID().uuidString.prefix(12).lowercased())"
             let ext = sourceURL.pathExtension.isEmpty ? "bin" : sourceURL.pathExtension.lowercased()
             let dest = paths.uploadsDir(wsID).appendingPathComponent("\(id).\(ext)")
@@ -589,26 +733,27 @@ final class AppStore {
         guard event.workspaceID == nil || event.workspaceID == activeWorkspaceID else { return }
         if event.type == "message.created",
            let msg = SQLValue.decodeJSON(event.payloadJSON, as: ChatMessage?.self, fallback: nil) {
-            if msg.threadID == nil && msg.channelID == selectedChannelID {
-                if !channelMessages.contains(where: { $0.id == msg.id }) { channelMessages.append(msg) }
-            } else if let tid = msg.threadID {
+            let rootID = msg.threadID ?? msg.id
+            if let tid = msg.threadID {
                 if openThreadRoot?.id == tid && !threadReplies.contains(where: { $0.id == msg.id }) {
                     threadReplies.append(msg)
                 }
                 if let updatedRoot = try? await db.getMessage(id: tid) {
-                    if let idx = channelMessages.firstIndex(where: { $0.id == tid }) { channelMessages[idx] = updatedRoot }
                     if openThreadRoot?.id == tid { openThreadRoot = updatedRoot }
                 }
             }
-            if let wsID = activeWorkspaceID, msg.mentions.contains(ChatDatabase.localHumanID) {
-                mentions = (try? await db.listMentions(memberID: ChatDatabase.localHumanID, workspaceID: wsID)) ?? mentions
+            if let wsID = activeWorkspaceID {
+                if activeTab == .chat && openThreadRoot?.id == rootID {
+                    try? await db.setThreadRead(memberID: ChatDatabase.localHumanID, workspaceID: wsID, threadID: rootID, read: true)
+                }
+                await refreshInbox(workspaceID: wsID)
             }
         } else if event.type == "agent.usage", let wsID = event.workspaceID {
             await refreshAgentUsages(workspaceID: wsID)
         } else if event.type == "thread.worktree_updated",
                   let wt = SQLValue.decodeJSON(event.payloadJSON, as: ThreadWorktree?.self, fallback: nil) {
-            if let idx = channelMessages.firstIndex(where: { $0.id == wt.threadID }) { channelMessages[idx].worktree = wt }
             if openThreadRoot?.id == wt.threadID { openThreadRoot?.worktree = wt }
+            if let idx = inboxThreads.firstIndex(where: { $0.id == wt.threadID }) { inboxThreads[idx].root.worktree = wt }
             if let prURL = wt.prURL, !prURL.isEmpty {
                 await supervisor.resetThreadStreak(wt.threadID)
             }

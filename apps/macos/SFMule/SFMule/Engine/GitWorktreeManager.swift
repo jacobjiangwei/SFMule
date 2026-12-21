@@ -61,6 +61,34 @@ actor GitWorktreeManager {
         return (name, shortName, slug.isEmpty ? "repo" : String(slug.prefix(24)))
     }
 
+    func createLocalFolderWorkspace(folderPath: String, explicitName: String?) async throws -> Workspace {
+        let clean = folderPath.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !clean.isEmpty else {
+            throw StoreError.invalid("请选择一个有效的本地目录")
+        }
+        let expanded = (clean as NSString).expandingTildeInPath
+        let folderURL = URL(fileURLWithPath: expanded, isDirectory: true).standardizedFileURL
+        var isDir: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: folderURL.path, isDirectory: &isDir), isDir.boolValue else {
+            throw StoreError.invalid("本地目录不存在或不是文件夹：\(folderURL.path)")
+        }
+        let resolvedFolder = folderURL.resolvingSymlinksInPath().standardizedFileURL.path
+        let managedWorkspaces = paths.workspacesDir.resolvingSymlinksInPath().standardizedFileURL.path
+        if resolvedFolder == managedWorkspaces || resolvedFolder.hasPrefix(managedWorkspaces + "/") {
+            throw StoreError.invalid("不能选择 SFMule 内部托管目录作为本地工作区")
+        }
+        let info = deriveWorkspaceName(gitURL: folderURL.path, explicitName: explicitName)
+        let id = "ws-\(info.slug)-\(UUID().uuidString.prefix(6).lowercased())"
+        let rootDir = paths.workspaceRoot(id)
+        try paths.ensureWorkspaceDirs(id, includeWorktrees: false)
+        let ws = try await db.createWorkspaceRecord(
+            id: id, name: info.name, shortName: info.shortName, mode: .localFolder,
+            gitURL: "", defaultBranch: "", rootPath: rootDir.path, repoPath: folderURL.path
+        )
+        await appLog.log("info", scope: "workspace", "Workspace「\(ws.name)」已绑定本地目录：\(folderURL.path)（单目录无 Worktree）")
+        return ws
+    }
+
     func createWorkspaceWithClone(
         gitURL: String,
         explicitName: String?,
@@ -115,6 +143,10 @@ actor GitWorktreeManager {
     func submitPR(worktree: ThreadWorktree, title: String, commitMessage: String?) async throws -> ThreadWorktree {
         try beginWorkspaceOperation(worktree.workspaceID)
         defer { endWorkspaceOperation(worktree.workspaceID) }
+        guard let workspace = try await db.listWorkspaces().first(where: { $0.id == worktree.workspaceID }),
+              workspace.usesWorktrees else {
+            throw StoreError.invalid("本地目录模式不使用 Worktree/PR，请直接在本地目录修改并验证")
+        }
         guard worktree.prNumber == nil, worktree.status == "ready" else {
             throw StoreError.invalid("该 Thread 已关联 PR 或 Worktree 尚未就绪")
         }
@@ -139,6 +171,9 @@ actor GitWorktreeManager {
     func mergeSignedOffPR(worktree: ThreadWorktree, workspace: Workspace) async throws -> (ThreadWorktree, String?) {
         try beginWorkspaceOperation(workspace.id)
         defer { endWorkspaceOperation(workspace.id) }
+        guard workspace.usesWorktrees else {
+            throw StoreError.invalid("本地目录模式不使用 Worktree/PR 合入")
+        }
         guard let number = worktree.prNumber, worktree.prState == "OPEN",
               worktree.workspaceID == workspace.id, let repoPath = workspace.repoPath else {
             throw StoreError.invalid("当前 Thread 没有可合并的 PR")
@@ -178,7 +213,7 @@ actor GitWorktreeManager {
     }
 
     func ensureThreadWorktree(workspace: Workspace, channelID: String, threadID: Int64, title: String) async throws -> ThreadWorktree? {
-        guard let repoPath = workspace.repoPath, !repoPath.isEmpty else { return nil }
+        guard workspace.usesWorktrees, let repoPath = workspace.repoPath, !repoPath.isEmpty else { return nil }
         try beginWorkspaceOperation(workspace.id)
         defer { endWorkspaceOperation(workspace.id) }
         if let existing = try await db.getWorktree(threadID: threadID), existing.status == "ready" { return existing }

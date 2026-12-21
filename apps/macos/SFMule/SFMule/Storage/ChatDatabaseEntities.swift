@@ -11,26 +11,30 @@ extension ChatDatabase {
     }
 
     func listWorkspaces() throws -> [Workspace] {
-        let stmt = try sql.prepare("SELECT id, name, shortName, gitURL, defaultBranch, rootPath, repoPath, status, error, createdAt, updatedAt FROM workspaces ORDER BY createdAt ASC")
+        let stmt = try sql.prepare("SELECT id, name, shortName, gitURL, defaultBranch, rootPath, repoPath, status, error, createdAt, updatedAt, mode FROM workspaces ORDER BY createdAt ASC")
         defer { sqlite3_finalize(stmt) }
         var out: [Workspace] = []
         while sqlite3_step(stmt) == SQLITE_ROW { out.append(readWorkspace(stmt)) }
         return out
     }
 
-    func createWorkspaceRecord(id: String, name: String, shortName: String, gitURL: String, defaultBranch: String, rootPath: String, repoPath: String?) throws -> Workspace {
+    func createWorkspaceRecord(
+        id: String, name: String, shortName: String, mode: WorkspaceMode = .gitWorktree,
+        gitURL: String, defaultBranch: String, rootPath: String, repoPath: String?
+    ) throws -> Workspace {
         let now = Date()
+        let resolvedBranch = mode == .localFolder ? "" : (defaultBranch.isEmpty ? "main" : defaultBranch)
         let ws = Workspace(
-            id: id, name: name, shortName: shortName, gitURL: gitURL,
-            defaultBranch: defaultBranch.isEmpty ? "main" : defaultBranch,
+            id: id, name: name, shortName: shortName, mode: mode, gitURL: gitURL,
+            defaultBranch: resolvedBranch,
             rootPath: rootPath, repoPath: repoPath, status: "ready", error: nil, createdAt: now, updatedAt: now
         )
-        let stmt = try sql.prepare("INSERT INTO workspaces(id, name, shortName, gitURL, defaultBranch, rootPath, repoPath, status, error, createdAt, updatedAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+        let stmt = try sql.prepare("INSERT INTO workspaces(id, name, shortName, mode, gitURL, defaultBranch, rootPath, repoPath, status, error, createdAt, updatedAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
         defer { sqlite3_finalize(stmt) }
         SQLValue.bindText(stmt, 1, ws.id); SQLValue.bindText(stmt, 2, ws.name); SQLValue.bindText(stmt, 3, ws.shortName)
-        SQLValue.bindText(stmt, 4, ws.gitURL); SQLValue.bindText(stmt, 5, ws.defaultBranch); SQLValue.bindText(stmt, 6, ws.rootPath)
-        SQLValue.bindText(stmt, 7, ws.repoPath); SQLValue.bindText(stmt, 8, ws.status); SQLValue.bindText(stmt, 9, ws.error)
-        SQLValue.bindText(stmt, 10, SQLValue.iso(ws.createdAt)); SQLValue.bindText(stmt, 11, SQLValue.iso(ws.updatedAt))
+        SQLValue.bindText(stmt, 4, ws.mode.rawValue); SQLValue.bindText(stmt, 5, ws.gitURL); SQLValue.bindText(stmt, 6, ws.defaultBranch)
+        SQLValue.bindText(stmt, 7, ws.rootPath); SQLValue.bindText(stmt, 8, ws.repoPath); SQLValue.bindText(stmt, 9, ws.status)
+        SQLValue.bindText(stmt, 10, ws.error); SQLValue.bindText(stmt, 11, SQLValue.iso(ws.createdAt)); SQLValue.bindText(stmt, 12, SQLValue.iso(ws.updatedAt))
         guard sqlite3_step(stmt) == SQLITE_DONE else { throw StoreError.sqlite(sql.lastError()) }
         _ = try recordEvent(workspaceID: ws.id, type: "workspace.created", payloadJSON: SQLValue.encodeJSON(ws))
         _ = try createChannel(workspaceID: ws.id, name: "general", topic: "主协作频道：1 行标题开新话题，详情在右侧 Thread 讨论")
@@ -162,6 +166,7 @@ extension ChatDatabase {
     func readWorkspace(_ stmt: OpaquePointer) -> Workspace {
         Workspace(
             id: SQLValue.text(stmt, 0), name: SQLValue.text(stmt, 1), shortName: SQLValue.text(stmt, 2),
+            mode: WorkspaceMode(rawValue: SQLValue.text(stmt, 11)) ?? .gitWorktree,
             gitURL: SQLValue.text(stmt, 3), defaultBranch: SQLValue.text(stmt, 4), rootPath: SQLValue.text(stmt, 5),
             repoPath: SQLValue.optText(stmt, 6), status: SQLValue.text(stmt, 7), error: SQLValue.optText(stmt, 8),
             createdAt: SQLValue.parseDate(SQLValue.text(stmt, 9)), updatedAt: SQLValue.parseDate(SQLValue.text(stmt, 10))

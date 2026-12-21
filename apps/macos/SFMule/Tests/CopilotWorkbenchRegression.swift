@@ -1,0 +1,231 @@
+import Foundation
+@testable import SFMule
+
+enum CopilotWorkbenchRegression {
+    static func run(_ paths: WorkspacePaths) async throws {
+        await markdownAndHighlight()
+        try stackDetection(paths)
+        try await diffAndHardGates(paths)
+        try await rolesAndStackSkills(paths)
+    }
+
+    @MainActor private static func markdownAndHighlight() {
+        let sample = """
+        ### 候选方案对比矩阵
+
+        - **目标平台**：iOS / iPadOS App Store
+        - [x] 已完成实测
+
+        > 说明：支持独立配置。
+
+        ---
+
+        | 方案 | App Name | 重名实测 |
+        | :--- | :---: | ---: |
+        | **A. 推荐**<br>英 `AirRoll` | 英：`AirRoll`<br>中：`净册` | 0 命中 |
+
+        ```swift
+        struct DemoView: View { let count = 42 }
+        ```
+
+        ```mermaid
+        flowchart LR
+          A --> B
+        ```
+        """
+        let blocks = MarkdownParser.parse(sample)
+        precondition(blocks.contains(where: { if case .heading(3, _) = $0 { return true }; return false }), "Heading not parsed")
+        precondition(blocks.contains(where: { if case .list(false, let items) = $0 { return items.count == 2 && items[1].checked == true }; return false }), "List/task list not parsed")
+        precondition(blocks.contains(where: { if case .blockquote(let q) = $0 { return q.contains("独立配置") }; return false }), "Blockquote not parsed")
+        precondition(blocks.contains(.thematicBreak), "Thematic break not parsed")
+        let table = blocks.compactMap { block -> ([String], [MarkdownColumnAlignment], [[String]])? in
+            if case .table(let h, let a, let r) = block { return (h, a, r) }
+            return nil
+        }.first
+        precondition(table != nil && table!.0.count == 3 && table!.1 == [.leading, .center, .trailing], "GFM table alignment failed")
+        precondition(table!.2.first?.first?.contains("\n") == true, "<br> inside GFM table cell did not convert to newline")
+        precondition(blocks.contains(where: { if case .code("swift", let src) = $0 { return src.contains("DemoView") }; return false }), "Code fence not parsed")
+        precondition(blocks.contains(where: { if case .mermaid(let src) = $0 { return src.contains("A --> B") }; return false }), "Mermaid fence not parsed")
+        let highlighted = CodeSyntaxHighlighter.highlight("let x = \"hi\" // ok", language: "swift")
+        precondition(String(highlighted.characters) == "let x = \"hi\" // ok", "Syntax highlighter altered source characters")
+
+        let message = "请确认，@YOU 和 @engineer 不是 @unknown；`@you` [@you](https://example.com) a@you.com @you-test @you.edu (@you)"
+        let mention = MarkdownInlineFormatter.attributed(message, selfMention: "you", otherMentions: ["engineer"])
+        let plain = MarkdownInlineFormatter.attributed(message)
+        let highlightColor = mention.runs.first(where: { $0.backgroundColor != nil })?.backgroundColor
+        let marked = mention.runs.filter { $0.backgroundColor != nil && $0.backgroundColor == highlightColor }
+            .map { String(mention[$0.range].characters) }
+        precondition(marked == ["@YOU", "@you"], "Only exact self-mentions in normal Markdown text should be highlighted")
+        let otherColor = mention.runs.first(where: { String(mention[$0.range].characters) == "@engineer" })?.backgroundColor
+        precondition(otherColor != nil && otherColor != highlightColor, "Other members should use a distinct highlight")
+        precondition(!mention.runs.contains { $0.backgroundColor != nil && String(mention[$0.range].characters).contains("@unknown") },
+                     "Unknown handles should not be highlighted")
+        precondition(plain.runs.filter { $0.backgroundColor != nil }.count == 1, "The mention highlight leaked into ordinary Markdown")
+    }
+
+    private static func stackDetection(_ paths: WorkspacePaths) throws {
+        let fm = FileManager.default
+        let base = paths.baseURL.appendingPathComponent("stack-detect-\(UUID().uuidString.prefix(6))", isDirectory: true)
+        defer { try? fm.removeItem(at: base) }
+
+        let iosDir = base.appendingPathComponent("ios-app/FreeupStorage/FreeupStorage.xcodeproj", isDirectory: true)
+        try fm.createDirectory(at: iosDir, withIntermediateDirectories: true)
+        let iosProfile = WorkspaceStackDetector.detect(at: base.appendingPathComponent("ios-app").path)
+        precondition(iosProfile.kind == .appleXcode && iosProfile.recommendedSkills == ["stack-apple-verify"], "Nested Xcode project not detected")
+
+        let webDir = base.appendingPathComponent("web-app", isDirectory: true)
+        try fm.createDirectory(at: webDir, withIntermediateDirectories: true)
+        try #"{"scripts":{"typecheck":"tsc --noEmit","test":"vitest"}}"#.write(to: webDir.appendingPathComponent("package.json"), atomically: true, encoding: .utf8)
+        let webProfile = WorkspaceStackDetector.detect(at: webDir.path)
+        precondition(webProfile.kind == .webNode && webProfile.suggestedBuildCommand == "npm run typecheck" && webProfile.recommendedSkills == ["stack-web-verify"], "Web stack not detected")
+    }
+
+    private static func diffAndHardGates(_ paths: WorkspacePaths) async throws {
+        let fm = FileManager.default
+        let repo = paths.baseURL.deletingLastPathComponent().appendingPathComponent("sfmule-diff-gate-\(UUID().uuidString.prefix(6))", isDirectory: true)
+        try fm.createDirectory(at: repo, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: repo) }
+
+        _ = try await ShellRunner.run(executable: "git", arguments: ["init"], cwd: repo, timeoutSeconds: 15)
+        _ = try await ShellRunner.run(executable: "git", arguments: ["config", "user.email", "test@example.com"], cwd: repo, timeoutSeconds: 10)
+        _ = try await ShellRunner.run(executable: "git", arguments: ["config", "user.name", "Test"], cwd: repo, timeoutSeconds: 10)
+        let viewFile = repo.appendingPathComponent("DashboardView.swift")
+        let modelFile = repo.appendingPathComponent("Model.swift")
+        try "struct DashboardView {}\n".write(to: viewFile, atomically: true, encoding: .utf8)
+        try "struct Model {}\n".write(to: modelFile, atomically: true, encoding: .utf8)
+        _ = try await ShellRunner.run(executable: "git", arguments: ["add", "-A"], cwd: repo, timeoutSeconds: 10)
+        _ = try await ShellRunner.run(executable: "git", arguments: ["commit", "-m", "init"], cwd: repo, timeoutSeconds: 15)
+
+        try "struct DashboardView {\n  var isDemoMode = true\n}\n".write(to: viewFile, atomically: true, encoding: .utf8)
+        try "struct NewSheet {}\n".write(to: repo.appendingPathComponent("NewSheet.swift"), atomically: true, encoding: .utf8)
+        let pngURL = repo.appendingPathComponent("verified.png")
+        try Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]).write(to: pngURL)
+
+        let snap = await WorkspaceDiffEngine.inspect(directory: repo.path)
+        precondition(snap.isGitRepository && snap.files.count >= 2 && snap.uiFiles.count == 2, "Diff snapshot missed UI files: \(snap.files)")
+        let viewDiff = snap.files.first(where: { $0.path == "DashboardView.swift" })!
+        let lines = await WorkspaceDiffEngine.fileDiffLines(directory: repo.path, file: viewDiff)
+        precondition(lines.contains(where: { $0.kind == .added && $0.text.contains("isDemoMode") }), "Unified diff parser missed added line")
+        // Verify ShellRunner does not deadlock on >64KB stdout (R-173 pipe drain fix).
+        let bigOut = try await ShellRunner.run(executable: "/usr/bin/python3", arguments: ["-c", "print('X' * 200000)"], timeoutSeconds: 10)
+        precondition(bigOut.exitCode == 0 && bigOut.stdout.count >= 200_000, "ShellRunner truncated or failed on >64KB output")
+
+        // Verify red-flag scanner uses single-call fast path and catches leaked Demo UI.
+        let flags = await DeliveryGateEngine.scanDiffRedFlags(directory: repo.path, files: snap.files, resolvedDiffRef: snap.resolvedDiffRef)
+        precondition(flags.contains(where: { $0.contains("isDemoMode") }), "Red-flag scanner missed leaked Demo UI control")
+
+        // Deterministic build check pass & fail.
+        let okBuild = await DeliveryGateEngine.runBuildCheck(directory: repo.path, customCommand: "echo build-ok")
+        let failBuild = await DeliveryGateEngine.runBuildCheck(directory: repo.path, customCommand: "echo broken >&2; exit 7")
+        precondition(okBuild.passed && !failBuild.passed && failBuild.exitCode == 7 && failBuild.outputTail.contains("broken"), "Build check gate failed")
+
+        // Wire into MCP + ChatDatabase to verify hard gate blocks UI SIGN-OFF without screenshot & passes with screenshot.
+        let db = try ChatDatabase(paths: paths)
+        let appLog = AppLogStore(paths: paths)
+        let git = GitWorktreeManager(db: db, paths: paths, appLog: appLog)
+        let ws = try await git.createLocalFolderWorkspace(folderPath: repo.path, explicitName: "GateTest")
+        let channel = try await db.listChannels(workspaceID: ws.id)[0]
+        let (eng, _) = try await db.createAgent(workspaceID: ws.id, presetID: "engineer", username: "engineer", displayName: "Eng", provider: .copilot, model: "fixture", instruction: "")
+        let (qa, _) = try await db.createAgent(workspaceID: ws.id, presetID: "qa", username: "qa", displayName: "QA", provider: .copilot, model: "fixture", instruction: "")
+        let root = try await db.postMessage(channelID: channel.id, authorID: ChatDatabase.localHumanID, body: "Fix UI")
+        _ = try await db.postMessage(channelID: channel.id, threadID: root.id, authorID: eng.id, body: "Done @qa")
+
+        let mcp = MCPBridgeHandler(db: db, git: git, paths: paths)
+        func tool(_ name: String, _ args: [String: Any] = [:]) async throws -> [String: Any] {
+            let body = try JSONSerialization.data(withJSONObject: ["jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": ["name": name, "arguments": args]])
+            let (_, data) = await mcp.handleRequest(body: body, query: ["agentId": qa.id, "workspaceId": ws.id, "threadId": "\(root.id)"], headers: [:])
+            let resp = (try JSONSerialization.jsonObject(with: data) as? [String: Any]) ?? [:]
+            let text = (((resp["result"] as? [String: Any])?["content"] as? [[String: Any]])?.first?["text"] as? String) ?? "{}"
+            return (try JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any]) ?? [:]
+        }
+        let diffTool = try await tool("workspace_get_diff")
+        precondition((diffTool["ok"] as? Bool) == true && (diffTool["uiFileCount"] as? Int) == 2, "workspace_get_diff failed: \(diffTool)")
+        let buildTool = try await tool("workspace_run_build_check", ["command": "echo mcp-ok"])
+        precondition((buildTool["passed"] as? Bool) == true, "workspace_run_build_check failed: \(buildTool)")
+
+        // QA SIGN-OFF without screenshot MUST be rejected.
+        let blocked = try await tool("chat_reply_thread", ["channelId": channel.id, "threadId": root.id, "body": "SIGN-OFF\nUnit tests passed"])
+        precondition((blocked["ok"] as? Bool) == false && ((blocked["error"] as? String)?.contains("硬门禁拦截") == true),
+                     "UI SIGN-OFF without screenshot was NOT blocked: \(blocked)")
+
+        // QA SIGN-OFF WITH real screenshot MUST pass.
+        let allowed = try await tool("chat_reply_thread", ["channelId": channel.id, "threadId": root.id, "body": "SIGN-OFF\nVerified in Simulator", "imagePaths": ["verified.png"]])
+        precondition((allowed["ok"] as? Bool) == true, "UI SIGN-OFF with real screenshot was rejected: \(allowed)")
+
+        // Supervisor-level raw-text SIGN-OFF without screenshot on UI diff MUST be intercepted.
+        let root2 = try await db.postMessage(channelID: channel.id, authorID: ChatDatabase.localHumanID, body: "Verify UI 2")
+        let trigger2 = try await db.postMessage(channelID: channel.id, threadID: root2.id, authorID: eng.id, body: "Fixed view @qa")
+        let logs = AgentLogFileStore(paths: paths)
+        let rawSignOffAdapter = RawReplyFixtureAdapter(reply: "SIGN-OFF\nUnit tests all green")
+        let supervisor = AgentSupervisor(
+            db: db, paths: paths, logStore: logs, appLog: appLog, git: git,
+            keepAwake: PowerKeepAwake(), adapters: [.copilot: rawSignOffAdapter],
+            cliSessionsDirectory: paths.baseURL.appendingPathComponent("gate-supervisor-cli")
+        )
+        await supervisor.handleIncomingMessage(trigger2)
+        try await rawSignOffAdapter.waitUntilDone()
+        let deadline = Date().addingTimeInterval(5)
+        var qaPost: ChatMessage?
+        while Date() < deadline {
+            let replies2 = try await db.listMessages(channelID: channel.id, threadID: root2.id, limit: 10).messages
+            if let found = replies2.last(where: { $0.authorID == qa.id }) { qaPost = found; break }
+            try await Task.sleep(for: .milliseconds(25))
+        }
+        precondition(qaPost != nil && qaPost!.body.contains("硬门禁拦截") && !DeliveryGateEngine.isSignOffText(qaPost!.body),
+                     "Supervisor allowed unverified raw SIGN-OFF on UI change: \(qaPost?.body ?? "<nil>")")
+    }
+
+    private static func rolesAndStackSkills(_ paths: WorkspacePaths) async throws {
+        precondition(RolePresets.defaultSelectedIDs == ["engineer", "qa", "pm", "researcher"], "Default core roles mismatch")
+        precondition(RolePresets.find("reviewer") != nil && BuiltinAgentSkills.markdown(for: "role-reviewer") != nil, "Reviewer preset/skill missing")
+        precondition(BuiltinAgentSkills.markdown(for: "stack-apple-verify") != nil && BuiltinAgentSkills.markdown(for: "stack-web-verify") != nil, "Stack skills missing")
+
+        // Verify R-160 legacy PM instruction auto-upgrades without losing user-customized ones.
+        let db = try ChatDatabase(paths: paths)
+        let wsID = "r171-upgrade"
+        _ = try await db.createWorkspaceRecord(id: wsID, name: "R171", shortName: "R1", gitURL: "", defaultBranch: "main",
+                                               rootPath: paths.workspaceRoot(wsID).path, repoPath: nil)
+        let r160PM = RolePresets.legacyInstructions["pm"]!.last!
+        let (pmOld, _) = try await db.createAgent(workspaceID: wsID, presetID: "pm", username: "pm_r160",
+                                                  displayName: "PM", provider: .copilot, model: "fixture", instruction: r160PM)
+        let reopened = try ChatDatabase(paths: paths)
+        let upgraded = try await reopened.listAgentConfigs(workspaceID: wsID).first(where: { $0.memberID == pmOld.id })?.systemInstruction
+        precondition(upgraded == RolePresets.find("pm")?.systemInstruction, "R-160 legacy PM instruction did not auto-upgrade")
+
+        let qa = Member(id: "qa-stack", workspaceID: "ws-stack", username: "qa", displayName: "QA", kind: .agent, role: "QA", bio: "")
+        let res = Member(id: "res-stack", workspaceID: "ws-stack", username: "researcher", displayName: "Researcher", kind: .agent, role: "Researcher", bio: "")
+        try paths.ensureAgentHome("ws-stack", member: qa, instruction: "", presetID: "qa", stackSkills: ["stack-apple-verify"])
+        try paths.ensureAgentHome("ws-stack", member: res, instruction: "", presetID: "researcher", stackSkills: ["stack-apple-verify"])
+        let qaStackFile = paths.agentHomeDir("ws-stack", agentID: qa.id).appendingPathComponent("skills/stack-apple-verify/SKILL.md")
+        let resStackFile = paths.agentHomeDir("ws-stack", agentID: res.id).appendingPathComponent("skills/stack-apple-verify/SKILL.md")
+        precondition(FileManager.default.fileExists(atPath: qaStackFile.path), "QA did not receive stack-apple-verify skill")
+        precondition(!FileManager.default.fileExists(atPath: resStackFile.path), "Researcher unexpectedly received stack-apple-verify skill")
+    }
+}
+
+private actor RawReplyFixtureAdapter: AgentRuntimeAdapter {
+    let provider: CLIProviderKind = .copilot
+    let reply: String
+    private var done = false
+
+    init(reply: String) { self.reply = reply }
+
+    func runTurn(
+        _ request: AgentTurnRequest,
+        onActivity: @escaping @Sendable (String) -> Void,
+        onLog: @escaping @Sendable (AgentLogRecord) async throws -> Void
+    ) async throws -> AgentTurnResult {
+        done = true
+        return AgentTurnResult(replyText: reply, sessionID: "raw-gate-session", repliedThreadIDs: [], usages: [])
+    }
+
+    func cancel(agentID: String) async {}
+
+    func waitUntilDone() async throws {
+        for _ in 0..<200 {
+            if done { return }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        preconditionFailure("Timed out waiting for RawReplyFixtureAdapter")
+    }
+}

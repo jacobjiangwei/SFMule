@@ -14,7 +14,7 @@ struct ThreadWorktreeBarView: View {
     @State private var confirmingMerge = false
 
     var body: some View {
-        if store.activeWorkspace?.repoPath != nil {
+        if let ws = store.activeWorkspace, ws.usesWorktrees {
             VStack(alignment: .leading, spacing: 6) {
                 if let wt = root.worktree {
                     HStack(spacing: 8) {
@@ -95,6 +95,22 @@ struct ThreadWorktreeBarView: View {
                     if let wt = root.worktree { Task { await mergePR(wt) } }
                 }
             }
+        } else if let ws = store.activeWorkspace, ws.isLocalFolder, let dir = ws.workingDirectoryPath {
+            HStack(spacing: 8) {
+                Label("本地目录 · 无 Worktree", systemImage: "folder")
+                    .font(InterfaceTypography.secondary.weight(.medium))
+                    .padding(.horizontal, 8).padding(.vertical, 3)
+                    .background(Color.blue.opacity(0.18), in: Capsule())
+                    .foregroundStyle(.cyan)
+                Text(dir)
+                    .font(InterfaceTypography.metadata).foregroundStyle(.secondary)
+                    .lineLimit(1).truncationMode(.middle).help(dir)
+                Spacer()
+                Button("Finder") { store.revealInFinder(dir) }
+                    .buttonStyle(.borderless).font(InterfaceTypography.secondary).fixedSize()
+            }
+            .padding(.horizontal, 14).padding(.vertical, 8)
+            .background(Color.white.opacity(0.04))
         }
     }
 

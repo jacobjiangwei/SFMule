@@ -118,8 +118,8 @@ struct SettingsView: View {
 
                 VStack(alignment: .leading, spacing: 6) {
                     Text("本机服务与数据目录").font(.headline)
-                    Text("WebSocket：ws://127.0.0.1:\(store.serverPort)/ws").font(InterfaceTypography.code)
-                    Text("MCP 桥接：http://127.0.0.1:\(store.serverPort)/mcp").font(InterfaceTypography.code)
+                    Text("MCP 写入桥接：http://127.0.0.1:\(store.serverPort)/mcp").font(InterfaceTypography.code)
+                    Text("线程共享原文：每个工作区下的 threads/T-<id>.md（只读投影）").font(InterfaceTypography.metadata).foregroundStyle(.secondary)
                     HStack {
                         Text("数据目录：\(store.paths.baseURL.path)").font(InterfaceTypography.code).lineLimit(1)
                         Spacer()

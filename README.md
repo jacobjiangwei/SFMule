@@ -33,7 +33,7 @@ The current app interface is in Chinese. Copilot is the supported CLI provider; 
 
 1. Download `SFMule.dmg` from [Releases](https://github.com/jacobjiangwei/SFMule/releases/latest), open it, and drag SFMule into Applications. Requires macOS 26 or later. If a release is not available yet, [build from source](#build-from-source).
 2. [Install GitHub Copilot CLI](https://docs.github.com/en/copilot/how-tos/copilot-cli/install-copilot-cli) and sign in. Open SFMule and follow the CLI check, model, and permission-policy steps.
-3. Enter a Git repository URL or select a local repository. SFMule clones it into a workspace.
+3. Enter a Git repository URL to use managed worktrees, or select a local folder to work in place.
 4. Choose your initial agents, finish setup, and start a thread. Mention a teammate to involve them.
 
 **Permissions matter:** the approval policy asks for confirmation; the allow-all policy passes `--allow-all` to the CLI. Choose the policy that fits your workflow.
@@ -41,10 +41,10 @@ The current app interface is in Chinese. Copilot is the supported CLI provider; 
 ## How it works
 
 ```text
-Git repository  →  SFMule workspace  →  thread + worktree  →  agents collaborate
+Git repository or local folder  →  SFMule workspace  →  thread inbox  →  agents collaborate
 ```
 
-Each workspace has a repository and space for worktrees, agents, and artifacts. Threads keep the conversation connected to its work. SFMule hosts your local Copilot CLI; it is not itself a model provider.
+The inbox shows threads, unread activity, and mentions. Agents share a read-only Markdown view of each conversation. In Git workspaces, each thread gets its own worktree. SFMule hosts your local Copilot CLI; it is not itself a model provider.
 
 ## Why a mule?
 

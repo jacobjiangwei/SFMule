@@ -36,7 +36,7 @@ struct MentionsInboxView: View {
                                     if store.selectedChannelID != item.root.channelID {
                                         await store.selectChannel(item.root.channelID)
                                     }
-                                    await store.openThread(item.root)
+                                    await store.openThread(item.root, focusing: item.message.id)
                                 }
                             } label: {
                                 VStack(alignment: .leading, spacing: 5) {

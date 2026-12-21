@@ -50,6 +50,24 @@ nonisolated struct MessagePage: Codable, Sendable {
     let hasMore: Bool
 }
 
+nonisolated struct ThreadInboxItem: Identifiable, Codable, Hashable, Sendable {
+    var id: Int64 { root.id }
+    var root: ChatMessage
+    let latestMessageID: Int64
+    let latestActivityAt: Date
+    let latestAuthorID: String
+    let latestSnippet: String
+    let participantIDs: [String]
+    var hasUnread: Bool
+    var hasUnreadMention: Bool
+    var hasAnyMention: Bool
+}
+
+nonisolated struct ThreadInboxPage: Codable, Sendable {
+    let threads: [ThreadInboxItem]
+    let hasMore: Bool
+}
+
 nonisolated struct MentionItem: Identifiable, Codable, Hashable, Sendable {
     var id: Int64 { message.id }
     let message: ChatMessage
