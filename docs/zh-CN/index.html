@@ -23,13 +23,13 @@
       <div class="hero-copy">
         <p class="eyebrow"><span class="live-dot"></span>少切几个窗口，多几个搭档</p>
         <h1>好点子，<br><em>一起做出来。</em></h1>
-        <p class="lede">给你的编码 Agent 一个共同的工作台。带上项目、组好队伍，在 Mac 上从一个想法做到可交付的代码。</p>
+        <p class="lede">当一个项目有几件事同时推进，不必都塞进同一个聊天。SFMule 是原生 Mac 工作台：按话题派活，按角色交接，回到收件箱跟进。</p>
         <div class="actions"><a class="button primary" href="https://github.com/jacobjiangwei/SFMule/releases/latest/download/SFMule.dmg"><span class="download-label"><img src="../assets/laptop.svg" width="18" height="18" alt="">下载 macOS 版</span><span aria-hidden="true">↓</span></a><a class="button secondary" href="https://github.com/jacobjiangwei/SFMule">在 GitHub 查看 <span aria-hidden="true">↗</span></a></div>
         <p class="fineprint">macOS 26+ · 开源 · 需要 GitHub Copilot CLI</p>
       </div>
       <div class="hero-art"><div class="art-label">你的可靠搭档 <span>✳</span></div><img src="../assets/mule.png" alt="背着蓝色行囊的棕色小骡子，SFMule 的吉祥物"><div class="art-stamp">带上好点子<br>一起出发 <span>↗</span></div></div>
     </section>
-    <section class="ticker" aria-label="产品特色"><div class="wrap ticker-inner"><span>原生 Mac 应用</span><b>✳</b><span>多 Agent 协作</span><b>✳</b><span>每条话题独立 Worktree</span><b>✳</b><span>开源</span></div></section>
+    <section class="ticker" aria-label="产品特色"><div class="wrap ticker-inner"><span>原生 Mac 应用</span><b>✳</b><span>角色与专项技能</span><b>✳</b><span>按话题管理上下文</span><b>✳</b><span>开源</span></div></section>
     <section class="section wrap" id="tour" aria-labelledby="tour-title">
       <div class="section-heading">
         <div><p class="eyebrow">应用导览</p><h2 id="tour-title">看看<em>怎么用。</em></h2></div>
@@ -38,8 +38,8 @@
       <figure class="tour-shot tour-featured">
         <a href="../assets/zh-CN/thread-workspace.webp"><img src="../assets/zh-CN/thread-workspace.webp" width="2560" height="1380" loading="lazy" alt="中文工作台左边是话题收件箱和 Agent 列表，中间是选中的任务与 Agent 回复，上方显示当前 Git 分支"></a>
         <figcaption class="tour-caption">
-          <p class="eyebrow">主工作台</p><h3>用 @ 给 Agent 派任务</h3>
-          <p>新建话题，用 <code>@pm</code> 或 <code>@engineer</code> 叫队友。从左侧打开话题就能跟进回复；在 Git 工作区，上方还会显示这条话题的独立分支。</p>
+          <p class="eyebrow">主工作台</p><h3>让队友接棒，不用重讲一遍</h3>
+          <p>先在话题里写下需求，再 @ 队友。做了什么、谁来接手、还有什么没定，都可以回到原话题查看。</p>
         </figcaption>
       </figure>
       <div class="tour-grid">
@@ -49,21 +49,21 @@
         </figure>
         <figure class="tour-shot">
           <a href="../assets/zh-CN/agent-setup.webp"><img src="../assets/zh-CN/agent-setup.webp" width="1600" height="1120" loading="lazy" alt="中文 Agent 设置页，包含角色勾选框、模型选择器和完成并进入聊天按钮"></a>
-          <figcaption class="tour-caption"><p class="eyebrow">02 / 首次设置</p><h3>选好你的队友</h3><p>勾选需要的角色，按需为每个角色选择模型，再点「完成并进入聊天」。</p></figcaption>
+          <figcaption class="tour-caption"><p class="eyebrow">02 / 首次设置</p><h3>选好队友，配好技能</h3><p>选择角色和模型。预设角色自带技能，也可以在「指令 / 扩展」里给不同 Agent 选配并导入额外技能。</p></figcaption>
         </figure>
       </div>
     </section>
     <section class="section wrap" id="how">
-      <div class="section-heading"><div><p class="eyebrow">01 / 产品理念</p><h2>一个工作台，<br><em>一支小队。</em></h2></div><p>不用在对话和分支之间来回切换，把任务、讨论和改动放在一起。</p></div>
+      <div class="section-heading"><div><p class="eyebrow">01 / 为什么要分话题</p><h2>聊天越长，<br><em>越难找到重点。</em></h2></div><p>几件事混在同一个聊天里，你很难看出哪件在等你，Agent 也得从越来越长的记录里找线索。全开新聊天也不够：同一件事换人接手时，还得重讲前情。</p></div>
       <div class="feature-grid">
-        <article class="feature-card"><span class="card-number">01 / 对话</span><div class="feature-symbol">＠</div><h3>把任务说清楚</h3><p>在收件箱集中查看话题，需要推进时就 @ 合适的 Agent。</p></article>
-        <article class="feature-card"><span class="card-number">02 / WORKTREE</span><div class="feature-symbol">⑂</div><h3>并行的任务互不打扰</h3><p>Git 工作区里的每条新话题都有自己的 Worktree 和分支，不同任务不用共用一个检出目录。</p></article>
-        <article class="feature-card"><span class="card-number">03 / 你的 Mac</span><div class="feature-symbol">⌘</div><h3>工作区留在本机</h3><p>对话、Agent 活动和工作区文件保存在 Mac 上，应用调用你本机的 CLI。</p></article>
+        <article class="feature-card"><span class="card-number">01 / 分开不同的事</span><div class="feature-symbol">#</div><h3>一件事，一条话题</h3><p>需求、决定和进展留在同一条话题里；有新任务就另开一条。像查邮件一样，从「未读」看新进展，从「@我」找需要你处理的事。</p></article>
+        <article class="feature-card"><span class="card-number">02 / 交接同一件事</span><div class="feature-symbol">＠</div><h3>只叫现在该行动的人</h3><p>像在 Slack 一样，用 @ 指明谁来接手。各 Agent 有自己的 CLI 会话，但共用一份原文；接棒的人只查相关段落，不必让全队重读整串对话。</p></article>
+        <article class="feature-card"><span class="card-number">03 / 把经验留给下次</span><div class="feature-symbol">✳</div><h3>常用做法可以复用</h3><p>角色预装了基础技能，也可以按 Agent 导入额外技能。熟悉的流程交给已经配好技能的队友，不必让原来的 Agent 换个活就重新摸索。</p></article>
       </div>
     </section>
     <section class="workflow"><div class="wrap workflow-inner">
-      <div><p class="eyebrow">02 / 协作流程</p><h2>从「有个想法」<br>到<em>「可以验收」</em></h2><p>给每个任务开一条话题，叫上合适的队友，随时回来查看上下文和进度。</p><a class="text-link" href="#start">看快速上手 <span aria-hidden="true">↗</span></a></div>
-      <div class="flow-board"><div class="flow-top"><span>协作流程</span><span>✳ &nbsp; SFMULE</span></div><div class="flow-item"><span class="flow-icon">01</span><div><strong>带上项目</strong><small>选择 Git 仓库或本地目录</small></div><span>↗</span></div><div class="flow-line"></div><div class="flow-item"><span class="flow-icon peach">02</span><div><strong>开一条话题</strong><small>任务与上下文放在一起</small></div><span>↗</span></div><div class="flow-line"></div><div class="flow-item"><span class="flow-icon lilac">03</span><div><strong>@ 你的队友</strong><small>跟进 Agent 的回复与交接</small></div><span>✳</span></div><p class="flow-caption">小队伍，也能一起把活干好。</p></div>
+      <div><p class="eyebrow">02 / 协作流程</p><h2>任务怎么聊，<br><em>不由分支决定。</em></h2><p>可以在同一个本地目录协作，也可以用 Git Worktree 隔离并行改动。不论文件放在哪里，派活、交接和跟进都在话题里完成。</p><a class="text-link" href="#start">看快速上手 <span aria-hidden="true">↗</span></a></div>
+      <div class="flow-board"><div class="flow-top"><span>协作流程</span><span>✳ &nbsp; SFMULE</span></div><div class="flow-item"><span class="flow-icon">01</span><div><strong>开一条话题</strong><small>说清楚要做什么</small></div><span>↗</span></div><div class="flow-line"></div><div class="flow-item"><span class="flow-icon peach">02</span><div><strong>@ 下一位队友</strong><small>在原话题里交接</small></div><span>↗</span></div><div class="flow-line"></div><div class="flow-item"><span class="flow-icon lilac">03</span><div><strong>回收件箱看进展</strong><small>先处理未读和提及</small></div><span>✳</span></div><p class="flow-caption">小队伍，也能一起把活干好。</p></div>
     </div></section>
     <section class="section wrap" id="start">
       <div class="section-heading"><div><p class="eyebrow">03 / 快速上手</p><h2>现在就<em>出发。</em></h2></div><p>应用支持简体中文和英文，跟随 macOS 的语言设置；其他语言回退到英文。</p></div>
