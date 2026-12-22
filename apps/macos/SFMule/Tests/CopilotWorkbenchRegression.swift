@@ -4,9 +4,52 @@ import Foundation
 enum CopilotWorkbenchRegression {
     static func run(_ paths: WorkspacePaths) async throws {
         await markdownAndHighlight()
+        await splitLayoutBounds()
         try stackDetection(paths)
         try await diffAndHardGates(paths)
         try await rolesAndStackSkills(paths)
+    }
+
+    @MainActor private static func splitLayoutBounds() {
+        let base = MainWindowSplitLayout.resolve(
+            totalWidth: 1280,
+            showingInspector: true,
+            preferredSidebarWidth: MainWindowSplitLayout.sidebarDefaultWidth,
+            preferredInspectorWidth: MainWindowSplitLayout.inspectorDefaultWidth
+        )
+        precondition(base.sidebarWidth == 276 && base.inspectorWidth == 430 && base.mainWidth == 504,
+                     "Default split layout mismatch: \(base)")
+
+        let widerInspector = MainWindowSplitLayout.dragInspector(
+            startWidth: base.inspectorWidth, deltaX: -120, totalWidth: 1280, lockedSidebarWidth: base.sidebarWidth
+        )
+        precondition(widerInspector == 534, "Inspector drag should clamp to leave mainMinWidth (400): got \(widerInspector)")
+
+        let narrowerInspector = MainWindowSplitLayout.dragInspector(
+            startWidth: base.inspectorWidth, deltaX: 400, totalWidth: 1280, lockedSidebarWidth: base.sidebarWidth
+        )
+        precondition(narrowerInspector == MainWindowSplitLayout.inspectorMinWidth,
+                     "Inspector drag right should clamp at minimum: got \(narrowerInspector)")
+
+        let widerSidebar = MainWindowSplitLayout.dragSidebar(
+            startWidth: base.sidebarWidth, deltaX: 300, totalWidth: 1280, showingInspector: true, lockedInspectorWidth: base.inspectorWidth
+        )
+        precondition(widerSidebar == 380, "Sidebar drag with inspector open should respect locked inspector & mainMinWidth: got \(widerSidebar)")
+
+        let noInspectorSidebar = MainWindowSplitLayout.dragSidebar(
+            startWidth: base.sidebarWidth, deltaX: 400, totalWidth: 1280, showingInspector: false, lockedInspectorWidth: 0
+        )
+        precondition(noInspectorSidebar == MainWindowSplitLayout.sidebarMaxWidth,
+                     "Sidebar drag without inspector should cap at sidebarMaxWidth: got \(noInspectorSidebar)")
+
+        let narrowWindow = MainWindowSplitLayout.resolve(
+            totalWidth: 1020, showingInspector: true, preferredSidebarWidth: 460, preferredInspectorWidth: 600
+        )
+        precondition(narrowWindow.mainWidth >= MainWindowSplitLayout.mainMinWidth
+                     && narrowWindow.sidebarWidth >= MainWindowSplitLayout.sidebarMinWidth
+                     && narrowWindow.inspectorWidth >= MainWindowSplitLayout.inspectorMinWidth
+                     && MainWindowSplitLayout.railWidth + narrowWindow.sidebarWidth + narrowWindow.mainWidth + narrowWindow.inspectorWidth + 2 <= 1020,
+                     "Narrow window layout overflowed: \(narrowWindow)")
     }
 
     @MainActor private static func markdownAndHighlight() {

@@ -67,7 +67,7 @@ struct CopilotSidebarView: View {
                 .padding(.vertical, 6)
             }
         }
-        .frame(width: 276)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color(red: 0.13, green: 0.08, blue: 0.15))
     }
 

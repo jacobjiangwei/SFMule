@@ -1,13 +1,12 @@
 import SwiftUI
 
 struct MainWindowView: View {
-    private static let railWidth: CGFloat = 68
-    private static let sidebarWidth: CGFloat = 276
-    private static let mainMinimum: CGFloat = 440
-    private static let inspectorMinimum: CGFloat = 340
-    private static let splitMinimum = railWidth + sidebarWidth + mainMinimum + inspectorMinimum + 2
-
     @Bindable var store: AppStore
+    @AppStorage("sfmule.layout.sidebarWidth") private var storedSidebarWidth = Double(MainWindowSplitLayout.sidebarDefaultWidth)
+    @AppStorage("sfmule.layout.inspectorWidth") private var storedInspectorWidth = Double(MainWindowSplitLayout.inspectorDefaultWidth)
+    @State private var sidebarDragOrigin: CGFloat?
+    @State private var inspectorDragOrigin: CGFloat?
+    @State private var lockedSiblingWidth: CGFloat?
 
     private var showingInspector: Bool {
         store.activeTab == .chat && store.openThreadRoot != nil && store.showDiffInspector
@@ -30,21 +29,76 @@ struct MainWindowView: View {
                 )
                 .id(store.onboardingGeneration)
             } else {
-                HStack(spacing: 0) {
-                    navRail
-                    CopilotSidebarView(store: store)
-                    Divider().overlay(Color.white.opacity(0.08))
-                    if showingInspector, let root = store.openThreadRoot {
-                        HSplitView {
-                            mainArea.frame(minWidth: Self.mainMinimum)
-                            ThreadDiffInspectorView(store: store, root: root)
-                                .frame(minWidth: Self.inspectorMinimum, idealWidth: 430)
-                        }
-                    } else {
+                GeometryReader { proxy in
+                    let layout = MainWindowSplitLayout.resolve(
+                        totalWidth: proxy.size.width,
+                        showingInspector: showingInspector,
+                        preferredSidebarWidth: CGFloat(storedSidebarWidth),
+                        preferredInspectorWidth: CGFloat(storedInspectorWidth)
+                    )
+                    HStack(spacing: 0) {
+                        navRail
+                        CopilotSidebarView(store: store)
+                            .frame(width: layout.sidebarWidth)
+                            .frame(maxHeight: .infinity)
+                        PaneResizeHandle(
+                            onDragStart: {
+                                sidebarDragOrigin = layout.sidebarWidth
+                                lockedSiblingWidth = layout.inspectorWidth
+                            },
+                            onDragChanged: { deltaX in
+                                guard let origin = sidebarDragOrigin else { return }
+                                let updated = MainWindowSplitLayout.dragSidebar(
+                                    startWidth: origin,
+                                    deltaX: deltaX,
+                                    totalWidth: proxy.size.width,
+                                    showingInspector: showingInspector,
+                                    lockedInspectorWidth: lockedSiblingWidth ?? layout.inspectorWidth
+                                )
+                                storedSidebarWidth = Double(updated)
+                            },
+                            onDragEnded: {
+                                sidebarDragOrigin = nil
+                                lockedSiblingWidth = nil
+                            },
+                            onDoubleClick: {
+                                storedSidebarWidth = Double(MainWindowSplitLayout.sidebarDefaultWidth)
+                            }
+                        )
                         mainArea
+                            .frame(minWidth: MainWindowSplitLayout.mainMinWidth, maxWidth: .infinity, maxHeight: .infinity)
+                        if showingInspector, let root = store.openThreadRoot {
+                            PaneResizeHandle(
+                                onDragStart: {
+                                    inspectorDragOrigin = layout.inspectorWidth
+                                    lockedSiblingWidth = layout.sidebarWidth
+                                },
+                                onDragChanged: { deltaX in
+                                    guard let origin = inspectorDragOrigin else { return }
+                                    let updated = MainWindowSplitLayout.dragInspector(
+                                        startWidth: origin,
+                                        deltaX: deltaX,
+                                        totalWidth: proxy.size.width,
+                                        lockedSidebarWidth: lockedSiblingWidth ?? layout.sidebarWidth
+                                    )
+                                    storedInspectorWidth = Double(updated)
+                                },
+                                onDragEnded: {
+                                    inspectorDragOrigin = nil
+                                    lockedSiblingWidth = nil
+                                },
+                                onDoubleClick: {
+                                    storedInspectorWidth = Double(MainWindowSplitLayout.inspectorDefaultWidth)
+                                }
+                            )
+                            ThreadDiffInspectorView(store: store, root: root)
+                                .frame(width: layout.inspectorWidth)
+                                .frame(maxHeight: .infinity)
+                        }
                     }
+                    .frame(width: proxy.size.width, height: proxy.size.height, alignment: .leading)
                 }
-                .frame(minWidth: showingInspector ? Self.splitMinimum : nil, maxWidth: .infinity)
+                .frame(minWidth: showingInspector ? MainWindowSplitLayout.splitMinimum : nil, maxWidth: .infinity, maxHeight: .infinity)
                 .background(Color(red: 0.10, green: 0.11, blue: 0.13))
                 .id(store.activeWorkspaceID)
                 .disabled(store.deletingWorkspaceID != nil && store.deletingWorkspaceID == store.activeWorkspaceID)
@@ -133,7 +187,7 @@ struct MainWindowView: View {
             .help("设置 CLI 登录与权限 (⌘,)")
         }
         .padding(.vertical, 14)
-        .frame(width: Self.railWidth)
+        .frame(width: MainWindowSplitLayout.railWidth)
         .background(Color(red: 0.18, green: 0.09, blue: 0.21))
     }
 
