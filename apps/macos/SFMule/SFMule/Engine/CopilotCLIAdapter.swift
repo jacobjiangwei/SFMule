@@ -64,8 +64,13 @@ actor CopilotCLIAdapter: AgentRuntimeAdapter {
                 )
             } catch {
                 try Task.checkCancellation()
-                let msg = error.localizedDescription
-                guard attempt < 2, StreamRecoveryPolicy.isStreamInterruption(msg) else { throw error }
+                let msg = CopilotBYOKEnvironment.redact(error.localizedDescription, provider: request.customProvider)
+                guard attempt < 2, StreamRecoveryPolicy.isStreamInterruption(msg) else {
+                    if msg != error.localizedDescription {
+                        throw StoreError.invalid(msg)
+                    }
+                    throw error
+                }
                 let waitSec = 2 * (1 << attempt)
                 let action = sessionBox.get() == nil ? "重连并重试原请求" : "在原会话续跑"
                 onActivity("模型连接中断，\(waitSec) 秒后\(action)（\(attempt + 1)/2）…")
@@ -104,12 +109,20 @@ actor CopilotCLIAdapter: AgentRuntimeAdapter {
         let mcpJSON = (try? String(data: JSONSerialization.data(withJSONObject: mcpConfig), encoding: .utf8)) ?? "{}"
         let usageFile = FileManager.default.temporaryDirectory.appendingPathComponent("sfmule-usage-\(UUID().uuidString).json")
         defer { try? FileManager.default.removeItem(at: usageFile) }
+        let resolvedModel = CopilotBYOKEnvironment.resolvedModel(for: request)
+        let processEnv = try CopilotBYOKEnvironment.processEnvironment(for: request)
+        let safeActivity: @Sendable (String) -> Void = { text in
+            onActivity(CopilotBYOKEnvironment.redact(text, provider: request.customProvider))
+        }
+        let safeLog: @Sendable (AgentLogRecord) async throws -> Void = { record in
+            try await onLog(CopilotBYOKEnvironment.redact(record, provider: request.customProvider))
+        }
         var args = [
             "-p", prompt,
             "--output-format", "json",
             "--stream", "on",
             "--no-ask-user",
-            "--model", request.config.model.isEmpty ? AgentModelCatalog.defaultModel : request.config.model,
+            "--model", resolvedModel,
             "-C", request.workingDirectory.path,
             "--add-dir", request.agentHomeDirectory.path,
             "--additional-mcp-config", mcpJSON,
@@ -138,13 +151,7 @@ actor CopilotCLIAdapter: AgentRuntimeAdapter {
         proc.executableURL = URL(fileURLWithPath: cliPath)
         proc.arguments = args
         proc.currentDirectoryURL = request.workingDirectory
-        proc.environment = ShellRunner.enrichedEnvironment(extra: [
-            "COPILOT_PLUGIN_DIR_ONLY": "true",
-            "COPILOT_SKILLS_DIRS": [
-                request.agentHomeDirectory.appendingPathComponent("skills").path,
-                request.agentHomeDirectory.appendingPathComponent("copilot/skills").path,
-            ].joined(separator: ","),
-        ])
+        proc.environment = processEnv
         let outPipe = Pipe()
         let errPipe = Pipe()
         proc.standardOutput = outPipe
@@ -163,7 +170,7 @@ actor CopilotCLIAdapter: AgentRuntimeAdapter {
         for await line in output.lines {
             try Task.checkCancellation()
             try await Self.processJSONLine(line, threadID: request.threadID, state: state,
-                                           onSessionID: onSessionID, onActivity: onActivity, onLog: onLog)
+                                           onSessionID: onSessionID, onActivity: safeActivity, onLog: safeLog)
         }
         try Task.checkCancellation()
         let processResult = output.result()
@@ -171,12 +178,17 @@ actor CopilotCLIAdapter: AgentRuntimeAdapter {
         let elapsedMs = max(0, Int(Date().timeIntervalSince(startedAt) * 1000))
         let snap = state.snapshot()
         var usages = snap.usages
-        if usages.isEmpty, let fileUsages = Self.parseUsageFile(usageFile, defaultModel: request.config.model, fallbackDurationMs: elapsedMs) {
+        if usages.isEmpty, let fileUsages = Self.parseUsageFile(usageFile, defaultModel: resolvedModel, fallbackDurationMs: elapsedMs) {
             usages = fileUsages
         }
-        if let err = snap.lastError, !err.isEmpty { throw StoreError.invalid(err) }
+        if let err = snap.lastError, !err.isEmpty {
+            throw StoreError.invalid(CopilotBYOKEnvironment.redact(err, provider: request.customProvider))
+        }
         if exitCode != 0 {
-            throw StoreError.invalid(processResult.stderr.isEmpty ? "copilot CLI 退出码 \(exitCode)" : String(processResult.stderr.suffix(4_000)))
+            let errText = processResult.stderr.isEmpty
+                ? "copilot CLI 退出码 \(exitCode)"
+                : String(CopilotBYOKEnvironment.redact(processResult.stderr, provider: request.customProvider).suffix(4_000))
+            throw StoreError.invalid(errText)
         }
         return AgentTurnResult(replyText: snap.replyText, sessionID: snap.sessionID ?? resumeSessionID,
                                repliedThreadIDs: snap.repliedThreadIDs, usages: usages)
