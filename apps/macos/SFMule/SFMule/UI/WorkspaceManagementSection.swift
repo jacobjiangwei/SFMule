@@ -30,6 +30,11 @@ struct WorkspaceManagementSection: View {
                         if store.deletingWorkspaceID == workspace.id {
                             ProgressView().controlSize(.small).accessibilityLabel("Deleting \(workspace.name)")
                         } else {
+                            Button("Reveal in Finder") {
+                                store.revealWorkspaceInFinder(workspace)
+                            }
+                            .accessibilityLabel("Reveal workspace \(workspace.name) in Finder")
+                            .disabled(store.deletingWorkspaceID != nil)
                             Button("Delete…") {
                                 deletionError = nil
                                 selectedWorkspace = workspace

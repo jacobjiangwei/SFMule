@@ -5,6 +5,7 @@ enum CopilotWorkbenchRegression {
     static func run(_ paths: WorkspacePaths) async throws {
         await markdownAndHighlight()
         await splitLayoutBounds()
+        try await revealInFinderResolution(paths)
         try stackDetection(paths)
         try await diffAndHardGates(paths)
         try await rolesAndStackSkills(paths)
@@ -243,6 +244,113 @@ enum CopilotWorkbenchRegression {
         let resStackFile = paths.agentHomeDir("ws-stack", agentID: res.id).appendingPathComponent("skills/stack-apple-verify/SKILL.md")
         precondition(FileManager.default.fileExists(atPath: qaStackFile.path), "QA did not receive stack-apple-verify skill")
         precondition(!FileManager.default.fileExists(atPath: resStackFile.path), "Researcher unexpectedly received stack-apple-verify skill")
+    }
+
+    @MainActor private static func revealInFinderResolution(_ paths: WorkspacePaths) async throws {
+        let fm = FileManager.default
+        let base = paths.baseURL.appendingPathComponent("reveal-finder-\(UUID().uuidString.prefix(6))", isDirectory: true)
+        defer { try? fm.removeItem(at: base) }
+
+        let gitRoot = base.appendingPathComponent("git-ws", isDirectory: true)
+        let gitRepo = gitRoot.appendingPathComponent("repo", isDirectory: true)
+        let wtDir = gitRoot.appendingPathComponent("worktrees/t-101", isDirectory: true)
+        let localRoot = base.appendingPathComponent("local-ws-meta", isDirectory: true)
+        let localProject = base.appendingPathComponent("local-project", isDirectory: true)
+        for dir in [gitRoot, gitRepo, wtDir, localRoot, localProject] {
+            try fm.createDirectory(at: dir, withIntermediateDirectories: true)
+        }
+
+        let now = Date()
+        let gitWS = Workspace(
+            id: "ws-git", name: "GitWS", shortName: "GW", mode: .gitWorktree,
+            gitURL: "https://example.com/repo.git", defaultBranch: "main",
+            rootPath: gitRoot.path, repoPath: gitRepo.path,
+            status: "ready", error: nil, createdAt: now, updatedAt: now
+        )
+        let localWS = Workspace(
+            id: "ws-local", name: "LocalWS", shortName: "LW", mode: .localFolder,
+            gitURL: "", defaultBranch: "",
+            rootPath: localRoot.path, repoPath: localProject.path,
+            status: "ready", error: nil, createdAt: now, updatedAt: now
+        )
+
+        // 1. Workspace path resolution priority & fallback
+        precondition(AppStore.workspaceRevealPath(for: gitWS) == gitRepo.path,
+                     "gitWorktree should prefer workingDirectoryPath (repo/)")
+        precondition(AppStore.workspaceRevealPath(for: localWS) == localProject.path,
+                     "localFolder should prefer workingDirectoryPath")
+
+        var gitMissingRepo = gitWS
+        gitMissingRepo.repoPath = base.appendingPathComponent("missing-repo").path
+        precondition(AppStore.workspaceRevealPath(for: gitMissingRepo) == gitRoot.path,
+                     "Missing workingDirectoryPath should fall back to existing rootPath")
+
+        var localEmptyDir = localWS
+        localEmptyDir.repoPath = nil
+        precondition(AppStore.workspaceRevealPath(for: localEmptyDir) == localRoot.path,
+                     "Empty workingDirectoryPath should fall back to rootPath")
+
+        // 2. Thread reveal resolution: gitWorktree with existing worktree, without worktree, with missing worktree, and localFolder
+        let store = AppStore(paths: paths)
+        var revealedURLs: [URL] = []
+        let capture: ([URL]) -> Void = { revealedURLs = $0 }
+
+        let wtReady = ThreadWorktree(
+            threadID: 101, workspaceID: gitWS.id, channelID: "ch-1",
+            branch: "feat/t-101", baseBranch: "main", worktreePath: wtDir.path,
+            status: "ready", error: nil, prNumber: nil, prURL: nil, prState: nil, updatedAt: now
+        )
+        let rootWithWT = ChatMessage(
+            id: 101, channelID: "ch-1", threadID: nil, replyToID: nil, authorID: "u-1",
+            body: "Thread with worktree", mentions: [], attachments: [], createdAt: now,
+            clientID: "c-1", replyCount: 0, threadPreview: nil, worktree: wtReady
+        )
+        store.statusBanner = nil
+        revealedURLs = []
+        let ok1 = store.revealThreadInFinder(rootWithWT, in: gitWS, activate: capture)
+        precondition(ok1 && revealedURLs.map(\.path) == [wtDir.path] && store.statusBanner == nil,
+                     "gitWorktree thread with existing worktree should reveal worktreePath without banner")
+
+        var rootNoWT = rootWithWT
+        rootNoWT.worktree = nil
+        store.statusBanner = nil
+        revealedURLs = []
+        let ok2 = store.revealThreadInFinder(rootNoWT, in: gitWS, activate: capture)
+        precondition(ok2 && revealedURLs.map(\.path) == [gitRepo.path] && store.statusBanner != nil,
+                     "gitWorktree thread without worktree should fall back to workspace folder with statusBanner")
+
+        var missingWT = wtReady
+        missingWT.worktreePath = base.appendingPathComponent("worktrees/deleted-wt").path
+        var rootMissingWT = rootWithWT
+        rootMissingWT.worktree = missingWT
+        store.statusBanner = nil
+        revealedURLs = []
+        let ok3 = store.revealThreadInFinder(rootMissingWT, in: gitWS, activate: capture)
+        precondition(ok3 && revealedURLs.map(\.path) == [gitRepo.path] && store.statusBanner != nil,
+                     "gitWorktree thread with missing worktree directory should fall back to workspace folder with statusBanner")
+
+        store.statusBanner = nil
+        revealedURLs = []
+        let ok4 = store.revealThreadInFinder(rootNoWT, in: localWS, activate: capture)
+        precondition(ok4 && revealedURLs.map(\.path) == [localProject.path] && store.statusBanner == nil,
+                     "localFolder thread should reveal workingDirectoryPath without fallback notice")
+
+        // 3. Missing path on disk must not invoke Finder and must surface error via statusBanner
+        let missingPath = base.appendingPathComponent("does-not-exist").path
+        var brokenWS = localWS
+        brokenWS.repoPath = missingPath
+        brokenWS.rootPath = base.appendingPathComponent("missing-root").path
+        store.statusBanner = nil
+        revealedURLs = []
+        let okMissing = store.revealWorkspaceInFinder(brokenWS, activate: capture)
+        precondition(!okMissing && revealedURLs.isEmpty && (store.statusBanner?.contains(missingPath) == true),
+                     "Missing directory should not activate Finder and should report error in statusBanner: \(store.statusBanner ?? "<nil>")")
+
+        store.statusBanner = nil
+        revealedURLs = []
+        let okEmpty = store.revealInFinder("   ", activate: capture)
+        precondition(!okEmpty && revealedURLs.isEmpty && store.statusBanner != nil,
+                     "Empty path should not activate Finder and should report error in statusBanner")
     }
 }
 

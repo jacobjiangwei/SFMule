@@ -53,8 +53,6 @@ struct ThreadWorktreeBarView: View {
                         Spacer()
                         Button("Refresh") { Task { await refreshStatus() } }
                             .buttonStyle(.borderless).font(InterfaceTypography.secondary).disabled(busy).fixedSize()
-                        Button("Finder") { store.revealInFinder(wt.worktreePath) }
-                            .buttonStyle(.borderless).font(InterfaceTypography.secondary).fixedSize()
                     }
 
                     if openingPR {
@@ -106,8 +104,6 @@ struct ThreadWorktreeBarView: View {
                     .font(InterfaceTypography.metadata).foregroundStyle(.secondary)
                     .lineLimit(1).truncationMode(.middle).help(dir)
                 Spacer()
-                Button("Finder") { store.revealInFinder(dir) }
-                    .buttonStyle(.borderless).font(InterfaceTypography.secondary).fixedSize()
             }
             .padding(.horizontal, 14).padding(.vertical, 8)
             .background(Color.white.opacity(0.04))

@@ -1791,6 +1791,26 @@
         }
       }
     },
+    "Folder not found in Finder: %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未找到目录：%@"
+          }
+        }
+      }
+    },
+    "Folder path is not available.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "目录路径不可用。"
+          }
+        }
+      }
+    },
     "Found a Claude Code sign-in. Support is coming later.": {
       "localizations": {
         "zh-Hans": {
@@ -2641,6 +2661,16 @@
         }
       }
     },
+    "No active workspace to reveal in Finder.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前没有可定位的工作区。"
+          }
+        }
+      }
+    },
     "No activity yet. Mention this agent in a thread to see its steps, file edits, commands, results, and final replies here.": {
       "localizations": {
         "zh-Hans": {
@@ -3271,6 +3301,16 @@
         }
       }
     },
+    "Reveal in Finder": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 Finder 中显示"
+          }
+        }
+      }
+    },
     "Reveal the shared, read-only thread Markdown in Finder (T-%lld.md)": {
       "localizations": {
         "zh-Hans": {
@@ -3281,12 +3321,52 @@
         }
       }
     },
+    "Reveal the workspace folder in Finder": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 Finder 中显示工作区目录"
+          }
+        }
+      }
+    },
+    "Reveal this thread's worktree folder in Finder (falls back to workspace folder)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 Finder 中显示当前线程的 worktree 目录（缺失时回退到工作区目录）"
+          }
+        }
+      }
+    },
     "Reveal thread Markdown in Finder (T-%lld.md)": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "在 Finder 中打开原文 (T-%lld.md)"
+          }
+        }
+      }
+    },
+    "Reveal workspace %@ in Finder": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 Finder 中显示工作区 %@"
+          }
+        }
+      }
+    },
+    "Reveal workspace in Finder": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 Finder 中显示工作区"
           }
         }
       }
@@ -4087,6 +4167,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "原文 .md"
+          }
+        }
+      }
+    },
+    "Thread worktree folder was not found on disk. Revealed workspace folder instead.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "磁盘上未找到当前线程的 worktree 目录，已在 Finder 中显示工作区目录。"
+          }
+        }
+      }
+    },
+    "Thread worktree has not been created yet. Revealed workspace folder instead.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前线程尚未创建 worktree，已在 Finder 中显示工作区目录。"
           }
         }
       }

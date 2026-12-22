@@ -38,15 +38,28 @@ struct CopilotSidebarView: View {
                     }
                 }
                 Spacer()
-                Button { store.startNewThread() } label: {
-                    Image(systemName: "square.and.pencil")
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(.white.opacity(0.92))
-                        .padding(6)
-                        .background(Color.white.opacity(0.10), in: RoundedRectangle(cornerRadius: 7))
+                HStack(spacing: 6) {
+                    if let ws = store.activeWorkspace {
+                        Button { store.revealWorkspaceInFinder(ws) } label: {
+                            Image(systemName: "folder")
+                                .font(.system(size: 14, weight: .semibold))
+                                .foregroundStyle(.white.opacity(0.92))
+                                .padding(6)
+                                .background(Color.white.opacity(0.10), in: RoundedRectangle(cornerRadius: 7))
+                        }
+                        .buttonStyle(.plain)
+                        .help("Reveal workspace in Finder")
+                    }
+                    Button { store.startNewThread() } label: {
+                        Image(systemName: "square.and.pencil")
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(.white.opacity(0.92))
+                            .padding(6)
+                            .background(Color.white.opacity(0.10), in: RoundedRectangle(cornerRadius: 7))
+                    }
+                    .buttonStyle(.plain)
+                    .help("Start a thread")
                 }
-                .buttonStyle(.plain)
-                .help("Start a thread")
             }
             .padding(.horizontal, 14).padding(.vertical, 11)
             Divider().overlay(Color.white.opacity(0.08))

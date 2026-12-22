@@ -816,8 +816,112 @@ final class AppStore {
         }
     }
 
-    func revealInFinder(_ path: String) {
-        NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)])
+    nonisolated struct RevealResolution: Equatable, Sendable {
+        let path: String
+        let fallbackNotice: String?
+    }
+
+    nonisolated static func workspaceRevealPath(
+        for workspace: Workspace,
+        fileManager: FileManager = .default
+    ) -> String {
+        if let workingDir = workspace.workingDirectoryPath?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !workingDir.isEmpty {
+            if fileManager.fileExists(atPath: workingDir) {
+                return workingDir
+            }
+            let root = workspace.rootPath.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !root.isEmpty, fileManager.fileExists(atPath: root) {
+                return root
+            }
+            return workingDir
+        }
+        return workspace.rootPath.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    nonisolated static func threadRevealResolution(
+        for root: ChatMessage,
+        in workspace: Workspace,
+        fileManager: FileManager = .default
+    ) -> RevealResolution {
+        if workspace.usesWorktrees {
+            if let wt = root.worktree {
+                let wtPath = wt.worktreePath.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !wtPath.isEmpty, fileManager.fileExists(atPath: wtPath) {
+                    return RevealResolution(path: wtPath, fallbackNotice: nil)
+                }
+                let fallback = workspaceRevealPath(for: workspace, fileManager: fileManager)
+                return RevealResolution(
+                    path: fallback,
+                    fallbackNotice: String(localized: "Thread worktree folder was not found on disk. Revealed workspace folder instead.")
+                )
+            }
+            let fallback = workspaceRevealPath(for: workspace, fileManager: fileManager)
+            return RevealResolution(
+                path: fallback,
+                fallbackNotice: String(localized: "Thread worktree has not been created yet. Revealed workspace folder instead.")
+            )
+        }
+        return RevealResolution(path: workspaceRevealPath(for: workspace, fileManager: fileManager), fallbackNotice: nil)
+    }
+
+    func workspaceRevealPath(for workspace: Workspace, fileManager: FileManager = .default) -> String {
+        Self.workspaceRevealPath(for: workspace, fileManager: fileManager)
+    }
+
+    func threadRevealPath(for root: ChatMessage, in workspace: Workspace? = nil, fileManager: FileManager = .default) -> String {
+        guard let ws = workspace ?? activeWorkspace else { return "" }
+        return Self.threadRevealResolution(for: root, in: ws, fileManager: fileManager).path
+    }
+
+    @discardableResult
+    func revealWorkspaceInFinder(
+        _ workspace: Workspace? = nil,
+        fileManager: FileManager = .default,
+        activate: ([URL]) -> Void = { NSWorkspace.shared.activateFileViewerSelecting($0) }
+    ) -> Bool {
+        guard let ws = workspace ?? activeWorkspace else {
+            statusBanner = String(localized: "No active workspace to reveal in Finder.")
+            return false
+        }
+        let path = Self.workspaceRevealPath(for: ws, fileManager: fileManager)
+        return revealInFinder(path, fileManager: fileManager, activate: activate)
+    }
+
+    @discardableResult
+    func revealThreadInFinder(
+        _ root: ChatMessage,
+        in workspace: Workspace? = nil,
+        fileManager: FileManager = .default,
+        activate: ([URL]) -> Void = { NSWorkspace.shared.activateFileViewerSelecting($0) }
+    ) -> Bool {
+        guard let ws = workspace ?? activeWorkspace else {
+            statusBanner = String(localized: "No active workspace to reveal in Finder.")
+            return false
+        }
+        let resolution = Self.threadRevealResolution(for: root, in: ws, fileManager: fileManager)
+        return revealInFinder(resolution.path, fallbackNotice: resolution.fallbackNotice, fileManager: fileManager, activate: activate)
+    }
+
+    @discardableResult
+    func revealInFinder(
+        _ path: String,
+        fallbackNotice: String? = nil,
+        fileManager: FileManager = .default,
+        activate: ([URL]) -> Void = { NSWorkspace.shared.activateFileViewerSelecting($0) }
+    ) -> Bool {
+        let trimmed = path.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, fileManager.fileExists(atPath: trimmed) else {
+            statusBanner = trimmed.isEmpty
+                ? String(localized: "Folder path is not available.")
+                : String(localized: "Folder not found in Finder: \(trimmed)")
+            return false
+        }
+        activate([URL(fileURLWithPath: trimmed)])
+        if let fallbackNotice {
+            statusBanner = fallbackNotice
+        }
+        return true
     }
 
     private func startEventSubscription() {

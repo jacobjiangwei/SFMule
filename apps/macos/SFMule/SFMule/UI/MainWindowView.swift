@@ -132,6 +132,13 @@ struct MainWindowView: View {
                     }
                 }
                 Divider()
+                if let ws = store.activeWorkspace {
+                    Button {
+                        store.revealWorkspaceInFinder(ws)
+                    } label: {
+                        Label("Reveal in Finder", systemImage: "folder")
+                    }
+                }
                 Button {
                     store.forceOnboardingFromStep1 = false
                     store.showCreateWorkspace = true
@@ -248,11 +255,14 @@ struct MainWindowView: View {
                         .font(InterfaceTypography.secondary)
                 }
                 .buttonStyle(.borderless).help("Reveal the shared, read-only thread Markdown in Finder (T-\(root.id).md)")
-                Button { store.startNewThread() } label: {
-                    Label("New thread", systemImage: "square.and.pencil")
+                Button { store.revealThreadInFinder(root) } label: {
+                    Label("Reveal in Finder", systemImage: "folder")
                         .font(InterfaceTypography.secondary)
                 }
                 .buttonStyle(.bordered).controlSize(.small)
+                .help(store.activeWorkspace?.usesWorktrees == true
+                    ? "Reveal this thread's worktree folder in Finder (falls back to workspace folder)"
+                    : "Reveal the workspace folder in Finder")
                 Button {
                     store.showDiffInspector.toggle()
                 } label: {
