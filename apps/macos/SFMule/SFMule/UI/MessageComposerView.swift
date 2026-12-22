@@ -26,7 +26,7 @@ struct MessageComposerView: View {
         VStack(alignment: .leading, spacing: 6) {
             if let quote {
                 HStack {
-                    Text("引用 #\(quote.id)：\(quote.body.prefix(80))")
+                    Text("Quoting #\(quote.id): \(quote.body.prefix(80))")
                         .font(InterfaceTypography.secondary).foregroundStyle(.secondary).lineLimit(1)
                     Spacer()
                     Button { onClearQuote() } label: { Image(systemName: "xmark.circle.fill") }.buttonStyle(.plain)
@@ -56,7 +56,7 @@ struct MessageComposerView: View {
             HStack(alignment: .bottom, spacing: 8) {
                 Button { pickAttachment() } label: {
                     Image(systemName: "plus.circle.fill").font(.title3).foregroundStyle(.secondary)
-                }.buttonStyle(.plain).help("添加图片或文件附件")
+                }.buttonStyle(.plain).help("Attach an image or file")
 
                 IMEAwareComposerTextView(
                     text: $draft,
@@ -66,6 +66,7 @@ struct MessageComposerView: View {
                     onPasteAttachment: { url in appendAttachment(url) }
                 )
                 .frame(minHeight: 24, maxHeight: 120)
+                .help("Enter to send · Shift+Enter for a new line")
 
                 Button { submit() } label: {
                     Image(systemName: "paperplane.fill")
@@ -76,6 +77,7 @@ struct MessageComposerView: View {
                 }
                 .buttonStyle(.plain)
                 .disabled(!canSend)
+                .accessibilityLabel("Send message")
             }
             .padding(10)
             .background(Color(red: 0.14, green: 0.16, blue: 0.19), in: RoundedRectangle(cornerRadius: 10))

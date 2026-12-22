@@ -32,7 +32,7 @@ struct AgentSessionLogView: View {
         VStack(alignment: .leading, spacing: 10) {
             if let errorMessage { Text(errorMessage).font(.caption).foregroundStyle(.red).textSelection(.enabled) }
             if pendingLiveCount > 0 {
-                Button("\(pendingLiveCount) 条新日志 · 回到最新") { autoScroll = true }
+                Button("New entries: \(pendingLiveCount) · Jump to latest") { autoScroll = true }
                     .font(.caption).buttonStyle(.borderless)
             }
             ViewThatFits(in: .horizontal) {
@@ -55,8 +55,8 @@ struct AgentSessionLogView: View {
                 rawFeed
             }
         }
-        .confirmationDialog("只清空当前选择的 Session 日志？会话本身和其他日志不变。", isPresented: $confirmClear) {
-            Button("清空当前日志", role: .destructive) { Task { await clearLog() } }
+        .confirmationDialog("Clear only the selected session log? The session and other logs are not changed.", isPresented: $confirmClear) {
+            Button("Clear this log", role: .destructive) { Task { await clearLog() } }
         }
         .task(id: observationID) {
           do {
@@ -91,7 +91,7 @@ struct AgentSessionLogView: View {
                     totalBytes = bytes
                 }
             }
-          } catch { errorMessage = "日志读取失败：\(error.localizedDescription)" }
+          } catch { errorMessage = String(localized: "Could not read logs: \(error.localizedDescription)") }
         }
         .onChange(of: sessionStatus) { _, status in timeline.reconcile(status: status) }
         .onChange(of: autoScroll) { _, enabled in
@@ -100,22 +100,22 @@ struct AgentSessionLogView: View {
     }
 
     private var logDisplayPicker: some View {
-        Picker("日志视图", selection: $viewMode) {
-            Text("时间线").tag("timeline")
-            Text("原始日志").tag("raw")
+        Picker("Log view", selection: $viewMode) {
+            Text("Timeline").tag("timeline")
+            Text("Raw log").tag("raw")
         }
         .labelsHidden().pickerStyle(.segmented).fixedSize()
     }
 
     private var logSummary: some View {
-        Text("\(ByteCountFormatter.string(fromByteCount: Int64(totalBytes), countStyle: .file)) · \(timeline.turns.count) 回合 · \(entries.count) 条")
+        Text("\(ByteCountFormatter.string(fromByteCount: Int64(totalBytes), countStyle: .file)) · Turns: \(timeline.turns.count) · Entries: \(entries.count)")
             .font(InterfaceTypography.metadata.monospaced()).foregroundStyle(.secondary).lineLimit(1)
-            .help("本地日志大小、当前窗口中的回合和条目数量")
+            .help("Local log size and visible turn and entry counts")
     }
 
     private var logActions: some View {
         HStack(spacing: 8) {
-            Toggle("自动滚动", isOn: $autoScroll).toggleStyle(.checkbox).font(InterfaceTypography.secondary)
+            Toggle("Auto-scroll", isOn: $autoScroll).toggleStyle(.checkbox).font(InterfaceTypography.secondary)
             Button("Finder") {
                 Task {
                     do {
@@ -124,7 +124,7 @@ struct AgentSessionLogView: View {
                     } catch { errorMessage = error.localizedDescription }
                 }
             }
-            Button("清空") { confirmClear = true }
+            Button("Clear") { confirmClear = true }
                 .disabled(sessionStatus == .running)
         }.buttonStyle(.bordered).fixedSize()
     }
@@ -137,9 +137,9 @@ struct AgentSessionLogView: View {
                         Spacer()
                         if loadingOlder {
                             ProgressView().controlSize(.small)
-                            Text("正在按字节偏移读取更早日志…").font(.caption).foregroundStyle(.secondary)
+                            Text("Loading earlier log entries…").font(.caption).foregroundStyle(.secondary)
                         } else {
-                            Button("载入更早日志（偏移 \(nextOffset) B）") { Task { await loadOlder() } }
+                            Button("Load earlier log entries (offset \(nextOffset) B)") { Task { await loadOlder() } }
                                 .buttonStyle(.bordered).controlSize(.small)
                         }
                         Spacer()
@@ -154,7 +154,7 @@ struct AgentSessionLogView: View {
                 if timeline.turns.isEmpty {
                     VStack(spacing: 8) {
                         Image(systemName: "sparkles").font(.title2).foregroundStyle(.secondary)
-                        Text("暂无操作轨迹。在频道 @ 该 Agent 后，这里会像 GitHub Copilot App 一样逐回合展示它的思考、文件读写、命令执行、入参/结果与最终回复。")
+                        Text("No activity yet. Mention this agent in a thread to see its steps, file edits, commands, results, and final replies here.")
                             .font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
                     }
                     .frame(maxWidth: .infinity).padding(.vertical, 44)
@@ -190,7 +190,7 @@ struct AgentSessionLogView: View {
             if let body = turn.promptBody, !body.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
                     HStack {
-                        Label(turn.promptTitle ?? "触发消息", systemImage: "person.circle.fill")
+                        Label(turn.promptTitle ?? String(localized: "Trigger message"), systemImage: "person.circle.fill")
                             .font(InterfaceTypography.secondary.weight(.semibold)).foregroundStyle(.cyan)
                         Spacer()
                         Text(turn.startedAt, format: .dateTime.hour().minute().second())
@@ -208,11 +208,11 @@ struct AgentSessionLogView: View {
                 HStack(spacing: 6) {
                     if turn.running && isLatest {
                         ProgressView().controlSize(.mini)
-                        Text("执行中 · 已完成 \(turn.stepCount) 步")
+                        Text("Running · Steps: \(turn.stepCount)")
                     } else {
                         Image(systemName: turn.failed ? "xmark.circle.fill" : (turn.stopped || turn.interrupted ? "stop.circle" : "checkmark.circle.fill"))
                             .foregroundStyle(turn.failed ? .red : (turn.stopped || turn.interrupted ? .secondary : .green)).font(.caption)
-                        Text("\(turn.failed ? "失败" : (turn.stopped ? "已停止" : (turn.interrupted ? "已中断／未核实成功" : "完成"))) · \(turn.stepCount) 步 · \(CopilotTimelineBuilder.formatDuration(durMs))")
+                        Text("\(turn.failed ? String(localized: "Failed") : (turn.stopped ? String(localized: "Stopped") : (turn.interrupted ? String(localized: "Interrupted · Completion unverified") : String(localized: "Complete")))) · Steps: \(turn.stepCount) · \(CopilotTimelineBuilder.formatDuration(durMs))")
                     }
                     if turn.totalTokens > 0 {
                         Text("· \(UsageFormat.tokens(turn.totalTokens)) tokens").foregroundStyle(.secondary)
@@ -278,7 +278,7 @@ struct AgentSessionLogView: View {
                         if tools.contains(where: { $0.status == "running" }) {
                             ProgressView().controlSize(.mini)
                         } else if tools.contains(where: { $0.status == "error" }) {
-                            Text("含失败").font(InterfaceTypography.metadata).foregroundStyle(.red)
+                            Text("Contains failures").font(InterfaceTypography.metadata).foregroundStyle(.red)
                         } else {
                             Image(systemName: "checkmark").font(.caption2).foregroundStyle(.green)
                         }
@@ -301,7 +301,7 @@ struct AgentSessionLogView: View {
             VStack(alignment: .leading, spacing: 4) {
                 if isFinal {
                     HStack {
-                        Label("最终回复", systemImage: "bubble.left.fill").font(InterfaceTypography.secondary.weight(.semibold)).foregroundStyle(.green)
+                        Label("Final reply", systemImage: "bubble.left.fill").font(InterfaceTypography.secondary.weight(.semibold)).foregroundStyle(.green)
                         Spacer()
                         Text(ts, format: .dateTime.hour().minute().second()).font(InterfaceTypography.metadata.monospaced()).foregroundStyle(.secondary)
                     }
@@ -350,10 +350,10 @@ struct AgentSessionLogView: View {
                     if card.status == "running" {
                         ProgressView().controlSize(.mini)
                     } else if card.status == "done" {
-                        Text("✓ \(card.durationMs.map(CopilotTimelineBuilder.formatDuration) ?? "完成")")
+                        Text("✓ \(card.durationMs.map(CopilotTimelineBuilder.formatDuration) ?? String(localized: "Complete"))")
                             .font(InterfaceTypography.metadata.monospaced()).foregroundStyle(.green)
                     } else {
-                        Text("✕ 失败").font(InterfaceTypography.metadata.weight(.semibold)).foregroundStyle(.red)
+                        Text("✕ Failed").font(InterfaceTypography.metadata.weight(.semibold)).foregroundStyle(.red)
                     }
                     if hasDetails {
                         Image(systemName: open ? "chevron.down" : "chevron.right").font(.caption2).foregroundStyle(.secondary)
@@ -366,14 +366,14 @@ struct AgentSessionLogView: View {
             if open && hasDetails {
                 VStack(alignment: .leading, spacing: 6) {
                     if let inp = card.inputText {
-                        Text("入参").font(InterfaceTypography.metadata.weight(.semibold)).foregroundStyle(.secondary)
+                        Text("Input").font(InterfaceTypography.metadata.weight(.semibold)).foregroundStyle(.secondary)
                         ScrollView(.horizontal) {
                             Text(inp).font(InterfaceTypography.code).textSelection(.enabled)
                         }
                         .padding(6).background(Color.black.opacity(0.32), in: RoundedRectangle(cornerRadius: 5))
                     }
                     if let out = card.outputText {
-                        Text("输出").font(InterfaceTypography.metadata.weight(.semibold)).foregroundStyle(.secondary)
+                        Text("Output").font(InterfaceTypography.metadata.weight(.semibold)).foregroundStyle(.secondary)
                         ScrollView {
                             Text(out).font(InterfaceTypography.code).textSelection(.enabled)
                                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -394,7 +394,7 @@ struct AgentSessionLogView: View {
             if hasMore {
                 HStack {
                     Spacer()
-                    Button(loadingOlder ? "加载中…" : "按字节偏移载入更早 Raw") { Task { await loadOlder() } }
+                    Button(loadingOlder ? "Loading…" : "Load earlier raw entries") { Task { await loadOlder() } }
                         .buttonStyle(.bordered).controlSize(.small).disabled(loadingOlder)
                     Spacer()
                 }
@@ -451,7 +451,7 @@ struct AgentSessionLogView: View {
         nextOffset = page.nextEndOffset
         hasMore = page.hasMore
         totalBytes = page.totalBytes
-      } catch { errorMessage = "读取历史日志失败：\(error.localizedDescription)" }
+      } catch { errorMessage = String(localized: "Could not read earlier logs: \(error.localizedDescription)") }
     }
 
     private func clearLog() async {
@@ -460,6 +460,6 @@ struct AgentSessionLogView: View {
             entries = []; timeline = CopilotTimelineState()
             hasMore = false; totalBytes = 0; nextOffset = 0; turnToggleOverrides = [:]
             errorMessage = nil
-        } catch { errorMessage = "清空失败：\(error.localizedDescription)" }
+        } catch { errorMessage = String(localized: "Could not clear the log: \(error.localizedDescription)") }
     }
 }

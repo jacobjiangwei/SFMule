@@ -29,29 +29,29 @@ struct ThreadWorktreeBarView: View {
                             Link("PR #\(wt.prNumber ?? 0) · \(wt.prState ?? "OPEN")", destination: link)
                                 .font(InterfaceTypography.secondary.weight(.semibold)).fixedSize()
                             if wt.prState == "OPEN" {
-                                Button("确认合入") { confirmingMerge = true }
+                                Button("Confirm merge") { confirmingMerge = true }
                                     .buttonStyle(.bordered).disabled(busy).fixedSize()
                             }
                         } else if wt.status == "ready" {
-                            Button(openingPR ? "收起 PR" : "+ 创建 PR") {
+                            Button(openingPR ? "Hide PR form" : "+ Create PR") {
                                 if prTitle.isEmpty { prTitle = String(root.body.prefix(100)) }
                                 openingPR.toggle()
                             }
                             .buttonStyle(.bordered).disabled(busy).fixedSize()
                         } else {
-                            Button("重试") { Task { await retryWorktree() } }
+                            Button("Retry") { Task { await retryWorktree() } }
                                 .buttonStyle(.bordered).disabled(busy).fixedSize()
                         }
                     }
                     HStack(spacing: 8) {
                         if let status = gitStatus {
-                            Text(status.clean ? "工作区干净 · 领先 \(status.aheadCount) 提交" : "\(status.changedCount) 处未提交改动 · 领先 \(status.aheadCount) 提交")
+                            Text(status.clean ? "Clean · \(status.aheadCount) ahead" : "Uncommitted changes: \(status.changedCount) · \(status.aheadCount) ahead")
                                 .font(InterfaceTypography.metadata).foregroundStyle(.secondary).lineLimit(1)
                         } else if let err = wt.error {
-                            Text("Worktree 失败：\(err)").font(InterfaceTypography.metadata).foregroundStyle(.red).lineLimit(1).help(err)
+                            Text("Worktree failed: \(err)").font(InterfaceTypography.metadata).foregroundStyle(.red).lineLimit(1).help(err)
                         }
                         Spacer()
-                        Button("刷新") { Task { await refreshStatus() } }
+                        Button("Refresh") { Task { await refreshStatus() } }
                             .buttonStyle(.borderless).font(InterfaceTypography.secondary).disabled(busy).fixedSize()
                         Button("Finder") { store.revealInFinder(wt.worktreePath) }
                             .buttonStyle(.borderless).font(InterfaceTypography.secondary).fixedSize()
@@ -59,11 +59,11 @@ struct ThreadWorktreeBarView: View {
 
                     if openingPR {
                         VStack(spacing: 6) {
-                            TextField("PR 标题", text: $prTitle).textFieldStyle(.roundedBorder).controlSize(.small)
-                            TextField("提交信息（有改动时自动 commit）", text: $commitMessage).textFieldStyle(.roundedBorder).controlSize(.small)
+                            TextField("PR title", text: $prTitle).textFieldStyle(.roundedBorder).controlSize(.small)
+                            TextField("Commit message (commits pending changes)", text: $commitMessage).textFieldStyle(.roundedBorder).controlSize(.small)
                             HStack {
                                 Spacer()
-                                Button(busy ? "推送并建 PR…" : "推送分支并创建 PR") {
+                                Button(busy ? "Publishing PR…" : "Push branch and create PR") {
                                     Task { await submitPR(wt) }
                                 }
                                 .buttonStyle(.borderedProminent).controlSize(.small)
@@ -74,9 +74,9 @@ struct ThreadWorktreeBarView: View {
                     }
                 } else {
                     HStack {
-                        Text("尚无关联 Worktree").font(InterfaceTypography.secondary).foregroundStyle(.secondary)
+                        Text("No worktree for this thread yet").font(InterfaceTypography.secondary).foregroundStyle(.secondary)
                         Spacer()
-                        Button(busy ? "创建中…" : "创建 Worktree") { Task { await retryWorktree() } }
+                        Button(busy ? "Creating worktree…" : "Create worktree") { Task { await retryWorktree() } }
                             .buttonStyle(.bordered).disabled(busy)
                     }
                 }
@@ -90,14 +90,14 @@ struct ThreadWorktreeBarView: View {
             .task(id: "\(root.id)-\(root.worktree?.updatedAt.timeIntervalSince1970 ?? 0)") {
                 await refreshStatus()
             }
-            .confirmationDialog("确认在 QA SIGN-OFF 后 Squash 合入 PR #\(root.worktree?.prNumber ?? 0)？将更新远端主分支。", isPresented: $confirmingMerge) {
-                Button("确认合入", role: .destructive) {
+            .confirmationDialog("Squash and merge PR #\(root.worktree?.prNumber ?? 0) after QA sign-off? This updates the remote default branch.", isPresented: $confirmingMerge) {
+                Button("Confirm merge", role: .destructive) {
                     if let wt = root.worktree { Task { await mergePR(wt) } }
                 }
             }
         } else if let ws = store.activeWorkspace, ws.isLocalFolder, let dir = ws.workingDirectoryPath {
             HStack(spacing: 8) {
-                Label("本地目录 · 无 Worktree", systemImage: "folder")
+                Label("Local folder · No worktree", systemImage: "folder")
                     .font(InterfaceTypography.secondary.weight(.medium))
                     .padding(.horizontal, 8).padding(.vertical, 3)
                     .background(Color.blue.opacity(0.18), in: Capsule())

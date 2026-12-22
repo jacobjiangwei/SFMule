@@ -8,9 +8,15 @@ enum NavTab: String, CaseIterable {
 }
 
 enum InboxFilter: String, CaseIterable {
-    case all = "全部"
-    case unread = "未读"
-    case mentions = "@我"
+    case all, unread, mentions
+
+    var title: String {
+        switch self {
+        case .all: String(localized: "All")
+        case .unread: String(localized: "Unread")
+        case .mentions: String(localized: "Mentions")
+        }
+    }
 }
 
 @Observable
@@ -172,7 +178,7 @@ final class AppStore {
             Task { await self.refreshCLIStatuses() }
         } catch {
             hasBootstrapped = true
-            statusBanner = "启动失败：\(error.localizedDescription)"
+            statusBanner = String(localized: "Could not start SFMule: \(error.localizedDescription)")
         }
     }
 
@@ -182,7 +188,7 @@ final class AppStore {
         let alert = NSAlert()
         if !NSApp.isActive { NSApp.requestUserAttention(.informationalRequest) }
         let name = members.first(where: { $0.id == agentID })?.displayName ?? agentID
-        alert.messageText = "\(name) 请求执行操作"
+        alert.messageText = String(localized: "\(name) requests permission")
         alert.informativeText = request.title
         alert.alertStyle = .warning
         let detail = NSTextView(frame: NSRect(x: 0, y: 0, width: 460, height: 150))
@@ -196,8 +202,8 @@ final class AppStore {
         let allow = request.options.first(where: { $0.kind == "allow_once" })
         let reject = request.options.first(where: { $0.kind == "reject_once" })
         guard let reject else { return nil }
-        if allow != nil { alert.addButton(withTitle: "仅允许本次") }
-        alert.addButton(withTitle: "拒绝")
+        if allow != nil { alert.addButton(withTitle: String(localized: "Allow once")) }
+        alert.addButton(withTitle: String(localized: "Deny"))
         return await withCheckedContinuation { continuation in
             permissionQueue.append(PendingPermission(
                 agentID: agentID, window: window, alert: alert,
@@ -255,7 +261,7 @@ final class AppStore {
 
     func createGitWorkspace(gitURL: String, name: String, onProgress: @escaping @Sendable (GitCloneProgress) -> Void = { _ in }) async throws -> Workspace {
         guard deletingWorkspaceID == nil, !workspaceCreationInProgress else {
-            throw StoreError.invalid("请等待当前工作区操作完成")
+            throw StoreError.invalid(String(localized: "Wait for the current workspace operation to finish."))
         }
         workspaceCreationInProgress = true
         defer { workspaceCreationInProgress = false }
@@ -267,7 +273,7 @@ final class AppStore {
 
     func createLocalFolderWorkspace(folderPath: String, name: String) async throws -> Workspace {
         guard deletingWorkspaceID == nil, !workspaceCreationInProgress else {
-            throw StoreError.invalid("请等待当前工作区操作完成")
+            throw StoreError.invalid(String(localized: "Wait for the current workspace operation to finish."))
         }
         workspaceCreationInProgress = true
         defer { workspaceCreationInProgress = false }
@@ -280,7 +286,7 @@ final class AppStore {
     func beginWorkspaceConfiguration(_ id: String) throws {
         guard deletingWorkspaceID != id, workspaces.contains(where: { $0.id == id }),
               workspaceConfigurationEdits.insert(id).inserted else {
-            throw StoreError.invalid("工作区不存在或有其他配置操作，请稍后再试")
+            throw StoreError.invalid(String(localized: "The workspace does not exist or is being configured. Try again later."))
         }
     }
 
@@ -290,7 +296,7 @@ final class AppStore {
 
     func deleteWorkspace(_ id: String) async throws {
         guard deletingWorkspaceID == nil, !workspaceCreationInProgress, !workspaceConfigurationEdits.contains(id) else {
-            throw StoreError.invalid("请等待当前工作区操作完成")
+            throw StoreError.invalid(String(localized: "Wait for the current workspace operation to finish."))
         }
         deletingWorkspaceID = id
         defer { deletingWorkspaceID = nil }
@@ -347,7 +353,7 @@ final class AppStore {
             let installed = extensions.installedPlugins(workspaceID: workspaceID, agentID: id)
             for name in (plugins[pid] ?? []).sorted() where !installed.contains(where: { $0.name == name }) {
                 guard let plugin = catalog.first(where: { $0.id == name }) else {
-                    throw StoreError.invalid("所选插件 \(name) 不在官方目录中")
+                    throw StoreError.invalid(String(localized: "The plugin \(name) is not in the official catalog."))
                 }
                 try await extensions.installPlugin(plugin, workspaceID: workspaceID, agentID: id)
             }
@@ -530,7 +536,7 @@ final class AppStore {
         if messageID == root.id || threadReplies.contains(where: { $0.id == messageID }) {
             setMessageHighlight(messageID)
         } else {
-            statusBanner = "未能定位此消息，请重试"
+            statusBanner = String(localized: "Could not locate the message. Try again.")
         }
     }
 
@@ -576,36 +582,36 @@ final class AppStore {
     func copyMessageLink(_ message: ChatMessage) {
         guard let workspaceID = activeWorkspaceID else { return }
         guard let url = ChatMessageLink(workspaceID: workspaceID, message: message).url else {
-            statusBanner = "无法生成话题链接"; return
+            statusBanner = String(localized: "Could not create a thread link."); return
         }
         NSPasteboard.general.clearContents()
         if !NSPasteboard.general.setString(url.absoluteString, forType: .string) {
-            statusBanner = "无法复制消息链接"
+            statusBanner = String(localized: "Could not copy the message link.")
         }
     }
 
     func openDeepLink(_ url: URL) async {
         guard hasBootstrapped else { pendingDeepLink = url; return }
         guard let link = ChatMessageLink(url: url) else {
-            statusBanner = "话题链接无效或工作区不存在"; return
+            statusBanner = String(localized: "The thread link is invalid or its workspace does not exist."); return
         }
         let (wsID, chID, rootID) = (link.workspaceID, link.channelID, link.threadID)
         guard
               workspaces.contains(where: { $0.id == wsID }) else {
-            statusBanner = "话题链接无效或工作区不存在"; return
+            statusBanner = String(localized: "The thread link is invalid or its workspace does not exist."); return
         }
         if activeWorkspaceID != wsID { await switchWorkspace(wsID) }
         guard channels.contains(where: { $0.id == chID }),
               let root = try? await db.getMessage(id: rootID),
               root.channelID == chID, root.threadID == nil else {
-            statusBanner = "此话题已删除或不属于该工作区"; return
+            statusBanner = String(localized: "This thread was deleted or does not belong to this workspace."); return
         }
         activeTab = .chat
         if selectedChannelID != chID { await selectChannel(chID) }
         let messageID = link.messageID
         guard let target = try? await db.getMessage(id: messageID),
               target.channelID == chID, target.id == rootID || target.threadID == rootID else {
-            statusBanner = "此消息已删除或不属于该话题"; return
+            statusBanner = String(localized: "This message was deleted or does not belong to this thread."); return
         }
         await openThread(root, focusing: messageID)
     }
@@ -629,7 +635,7 @@ final class AppStore {
         } else if let current = selectedChannelID ?? channels.first?.id {
             chID = current
         } else {
-            statusBanner = "工作区尚未就绪"; return false
+            statusBanner = String(localized: "The workspace is not ready yet."); return false
         }
         do {
             let msg = try await db.postMessage(
@@ -694,7 +700,7 @@ final class AppStore {
             let mime = ["png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg", "webp": "image/webp", "gif": "image/gif"][ext] ?? "application/octet-stream"
             return MessageAttachment(id: id, name: sourceURL.lastPathComponent, mimeType: mime, size: size, localPath: dest.path)
         } catch {
-            statusBanner = "附件复制失败：\(error.localizedDescription)"
+            statusBanner = String(localized: "Could not copy the attachment: \(error.localizedDescription)")
             return nil
         }
     }
@@ -765,7 +771,7 @@ final class AppStore {
             let summaries = try await db.usageSummaries(workspaceID: workspaceID)
             if activeWorkspaceID == workspaceID { agentUsages = summaries }
         } catch {
-            if activeWorkspaceID == workspaceID { statusBanner = "读取 Agent 用量失败：\(error.localizedDescription)" }
+            if activeWorkspaceID == workspaceID { statusBanner = String(localized: "Could not read agent usage: \(error.localizedDescription)") }
         }
     }
 }

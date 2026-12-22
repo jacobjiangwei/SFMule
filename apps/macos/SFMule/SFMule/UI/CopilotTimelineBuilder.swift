@@ -72,7 +72,7 @@ nonisolated struct CopilotTimelineState: Sendable {
                 finalizeTurn(at: last)
             }
             let body = rec.eventType == "turn.started" ? (rec.detail ?? rec.summary) : nil
-            let title = rec.threadID.map { "Thread #\($0) · 新回合" } ?? "新回合"
+            let title = rec.threadID.map { String(localized: "Thread #\($0) · New turn") } ?? String(localized: "New turn")
             turns.append(CopilotTurnSection(
                 id: "turn-\(rec.id)", threadID: rec.threadID,
                 promptTitle: title, promptBody: body,
@@ -85,7 +85,7 @@ nonisolated struct CopilotTimelineState: Sendable {
         if turns.isEmpty {
             turns.append(CopilotTurnSection(
                 id: "turn-\(rec.id)", threadID: rec.threadID,
-                promptTitle: rec.threadID.map { "Thread #\($0)" }, promptBody: nil,
+                promptTitle: rec.threadID.map { String(localized: "Thread #\($0)") }, promptBody: nil,
                 startedAt: rec.timestamp, endedAt: rec.timestamp,
                 items: [], stepCount: 0, totalTokens: 0, totalCredits: 0, running: false
             ))
@@ -306,12 +306,12 @@ nonisolated enum CopilotTimelineBuilder {
             }
         }
         var parts: [String] = []
-        if reads > 0 { parts.append("读取 \(reads) 个文件/上下文") }
-        if edits > 0 { parts.append("修改 \(edits) 个文件") }
-        if cmds > 0 { parts.append("运行 \(cmds) 条命令") }
-        if searches > 0 { parts.append("检索 \(searches) 次") }
-        if other > 0 { parts.append("调用 \(other) 项工具") }
-        return parts.joined(separator: "，")
+        if reads > 0 { parts.append(String(localized: "Reads: \(reads)")) }
+        if edits > 0 { parts.append(String(localized: "Edits: \(edits)")) }
+        if cmds > 0 { parts.append(String(localized: "Commands: \(cmds)")) }
+        if searches > 0 { parts.append(String(localized: "Searches: \(searches)")) }
+        if other > 0 { parts.append(String(localized: "Other tools: \(other)")) }
+        return parts.joined(separator: " · ")
     }
 
     static func formatDuration(_ ms: Int) -> String {
@@ -336,31 +336,31 @@ nonisolated enum CopilotTimelineBuilder {
         case "view":
             let path = shortPath(args["path"])
             let range = (args["view_range"] as? [Any]).map { "L\($0.map { "\($0)" }.joined(separator: "-"))" }
-            return ("doc.text", path.isEmpty ? "查看文件" : "查看 \(path)", range)
+            return ("doc.text", path.isEmpty ? String(localized: "View file") : String(localized: "View \(path)"), range)
         case "edit":
-            return ("pencil", "编辑 \(shortPath(args["path"]))", nil)
+            return ("pencil", String(localized: "Edit \(shortPath(args["path"]))"), nil)
         case "create":
-            return ("doc.badge.plus", "创建 \(shortPath(args["path"]))", nil)
+            return ("doc.badge.plus", String(localized: "Create \(shortPath(args["path"]))"), nil)
         case "bash":
             let desc = (args["description"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             let cmd = (args["command"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            return ("terminal", desc.isEmpty ? "运行命令：\(cmd.prefix(64))" : desc, desc.isEmpty ? nil : String(cmd.prefix(120)))
+            return ("terminal", desc.isEmpty ? String(localized: "Run command: \(cmd.prefix(64))") : desc, desc.isEmpty ? nil : String(cmd.prefix(120)))
         case "grep":
-            return ("magnifyingglass", "搜索代码 \"\(String(describing: args["pattern"] ?? "").prefix(48))\"", shortPath(args["path"]).isEmpty ? nil : shortPath(args["path"]))
+            return ("magnifyingglass", String(localized: "Search code for \(String(describing: args["pattern"] ?? "").prefix(48))"), shortPath(args["path"]).isEmpty ? nil : shortPath(args["path"]))
         case "glob":
-            return ("folder.badge.questionmark", "查找文件 \(String(describing: args["pattern"] ?? ""))", nil)
+            return ("folder.badge.questionmark", String(localized: "Find files matching \(String(describing: args["pattern"] ?? ""))"), nil)
         case "chat_pull_thread_messages":
-            return ("bubble.left.and.bubble.right", "拉取 Thread #\(args["threadId"] ?? "") 历史", nil)
+            return ("bubble.left.and.bubble.right", String(localized: "Read thread #\(String(describing: args["threadId"] ?? "")) history"), nil)
         case "chat_reply_thread":
-            return ("arrowshape.turn.up.left", "回复 Thread #\(args["threadId"] ?? "")", nil)
+            return ("arrowshape.turn.up.left", String(localized: "Reply to thread #\(String(describing: args["threadId"] ?? ""))"), nil)
         case "chat_create_thread":
-            return ("plus.bubble", "在 #\(args["channelId"] ?? "general") 开启新话题", (args["body"] as? String).map { String($0.prefix(60)) })
+            return ("plus.bubble", String(localized: "Start a thread in #\(String(describing: args["channelId"] ?? "general"))"), (args["body"] as? String).map { String($0.prefix(60)) })
         case "chat_get_team_setup":
-            return ("person.2", "查询团队成员与频道", nil)
+            return ("person.2", String(localized: "Look up team members and channels"), nil)
         case "workspace_get_context":
-            return ("folder", "读取 Workspace 上下文", nil)
+            return ("folder", String(localized: "Read workspace context"), nil)
         default:
-            return ("wrench.and.screwdriver", "调用 \(name)", nil)
+            return ("wrench.and.screwdriver", String(localized: "Call \(name)"), nil)
         }
     }
 

@@ -16,22 +16,22 @@ struct GitHubSkillPicker: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("从 GitHub 仓库导入 Skill").font(.headline)
+            Text("Import skills from a GitHub repository").font(.headline)
             HStack {
                 TextField("https://github.com/owner/repo", text: $address)
                     .textFieldStyle(.roundedBorder)
                     .disabled(busy)
-                Button("检查仓库") { Task { await check() } }
+                Button("Check repository") { Task { await check() } }
                     .disabled(busy || address.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 if busy { ProgressView().controlSize(.small) }
             }
-            Text("检查 SKILL.md 格式和可导入的文件，不执行仓库内容。通过检查不代表来源可信或脚本安全。")
+            Text("Checks SKILL.md and importable files without running repository content. Passing this check does not mean scripts are safe or the source is trusted.")
                 .font(.caption).foregroundStyle(.secondary)
             if let inspection {
                 HStack {
-                    Text("\(inspection.skills.count) 个可导入 · \(inspection.commit.prefix(12))").font(.caption.monospaced())
+                    Text("Can import: \(inspection.skills.count) · \(inspection.commit.prefix(12))").font(.caption.monospaced())
                     Spacer()
-                    Link("查看此提交", destination: inspection.repository.appendingPathComponent("tree/\(inspection.commit)"))
+                    Link("View commit", destination: inspection.repository.appendingPathComponent("tree/\(inspection.commit)"))
                 }
                 if !inspection.skills.isEmpty {
                     List(inspection.skills) { skill in
@@ -46,17 +46,17 @@ struct GitHubSkillPicker: View {
                                 Text(skill.description).font(.caption).lineLimit(3)
                                 Text(skill.path).font(.caption2.monospaced()).foregroundStyle(.secondary)
                                 if skill.hasScripts || skill.declaresAllowedTools {
-                                    Label("包含可执行文件或声明工具权限", systemImage: "exclamationmark.triangle")
+                                    Label("Contains executables or declares tool permissions", systemImage: "exclamationmark.triangle")
                                         .font(.caption).foregroundStyle(.orange)
                                 }
                             }
                         }.toggleStyle(.checkbox)
                     }.frame(height: 220).disabled(busy)
                 } else {
-                    Text("此提交没有通过格式检查的 Skill。").font(.callout)
+                    Text("No skills passed the format check at this commit.").font(.callout)
                 }
                 if !inspection.rejected.isEmpty {
-                    DisclosureGroup("\(inspection.rejected.count) 个未通过") {
+                    DisclosureGroup("Rejected: \(inspection.rejected.count)") {
                         ScrollView {
                             Text(inspection.rejected.joined(separator: "\n")).font(.caption)
                                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -67,18 +67,18 @@ struct GitHubSkillPicker: View {
             if let error { Text(error).font(.caption).foregroundStyle(.red) }
             HStack {
                 Spacer()
-                Button("取消") { dismiss() }.keyboardShortcut(.cancelAction).disabled(busy)
-                Button(installNow ? "安装所选" : "选中并返回") {
+                Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction).disabled(busy)
+                Button(installNow ? "Install selected" : "Use selection") {
                     if installNow { confirmInstall = true } else { Task { await submit() } }
                 }.buttonStyle(.borderedProminent).disabled(busy || selected.isEmpty)
             }
         }
         .padding(22).frame(width: 580)
         .onChange(of: address) { _, _ in inspection = nil; selectedIDs = []; error = nil }
-        .confirmationDialog("安装选中的外部 Skill？", isPresented: $confirmInstall) {
-            Button("确认安装") { Task { await submit() } }
+        .confirmationDialog("Install the selected external skills?", isPresented: $confirmInstall) {
+            Button("Confirm install") { Task { await submit() } }
         } message: {
-            Text("仅当前 Agent 加载。请先核对来源和内容；Agent 之后可能依据其权限运行 Skill 中的脚本。")
+            Text("Only this agent loads the skills. Verify the source and contents first; the agent may later run scripts according to its permissions.")
         }
     }
 

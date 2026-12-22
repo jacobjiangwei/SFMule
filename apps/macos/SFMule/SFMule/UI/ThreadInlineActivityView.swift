@@ -41,13 +41,13 @@ struct ThreadInlineActivityView: View {
                                 let liveText = store.agentStates[item.agent.id]?.activity
                                 let statusLine = item.isWorking
                                     ? (liveText?.isEmpty == false ? liveText! : item.activityText)
-                                    : "已完成 \(item.stepCount) 步 · \(item.recentTools.count) 项工具调用"
+                                    : String(localized: "Steps: \(item.stepCount) · Tool calls: \(item.recentTools.count)")
                                 Text(statusLine)
                                     .font(InterfaceTypography.metadata)
                                     .foregroundStyle(.secondary)
                                     .lineLimit(1)
                                 Spacer()
-                                Button("右侧详情") { onInspectAgent(item.agent.id) }
+                                Button("Show details") { onInspectAgent(item.agent.id) }
                                     .buttonStyle(.borderless)
                                     .font(InterfaceTypography.metadata)
                                 Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
@@ -60,7 +60,7 @@ struct ThreadInlineActivityView: View {
                         if isExpanded {
                             VStack(alignment: .leading, spacing: 4) {
                                 if let reasoning = item.reasoningPreview, !reasoning.isEmpty {
-                                    Text("思考：\(reasoning)")
+                                    Text("Reasoning: \(reasoning)")
                                         .font(InterfaceTypography.metadata)
                                         .foregroundStyle(.secondary)
                                         .lineLimit(3)
@@ -120,7 +120,7 @@ struct ThreadInlineActivityView: View {
                 agent: agent,
                 session: session,
                 isWorking: isWorking,
-                activityText: live?.activity.isEmpty == false ? live!.activity : "处理中…",
+                activityText: live?.activity.isEmpty == false ? live!.activity : String(localized: "Working…"),
                 recentTools: Array(tools.suffix(6)),
                 reasoningPreview: reasoning,
                 stepCount: entries.count

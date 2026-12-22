@@ -136,10 +136,12 @@ actor ChatDatabase {
     private static func seedLocalHuman(_ sql: SQLiteHandle) throws {
         let stmt = try sql.prepare("""
         INSERT OR IGNORE INTO members(id, workspaceID, username, displayName, kind, role, bio)
-        VALUES (?, NULL, 'you', '你', 'human', 'Owner', '本地工作区主人')
+        VALUES (?, NULL, 'you', ?, 'human', 'Owner', ?)
         """)
         defer { sqlite3_finalize(stmt) }
         SQLValue.bindText(stmt, 1, localHumanID)
+        SQLValue.bindText(stmt, 2, String(localized: "You"))
+        SQLValue.bindText(stmt, 3, String(localized: "Local workspace owner"))
         guard sqlite3_step(stmt) == SQLITE_DONE else { throw StoreError.sqlite(sql.lastError()) }
         // Clean up any legacy auto-seeded empty "默认工作区" that had no Git repo and zero messages.
         try sql.exec("""

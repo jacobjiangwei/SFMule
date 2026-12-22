@@ -14,29 +14,29 @@ struct AppLogsView: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 10) {
-                Label("SFMule 运行日志", systemImage: "terminal")
+                Label("SFMule logs", systemImage: "terminal")
                     .font(.headline)
                 Picker("", selection: $filterScope) {
-                    Text("全部 (\(lines.count))").tag("all")
+                    Text("All (\(lines.count))").tag("all")
                     Text("Git").tag("git")
                     Text("Server").tag("server")
                     Text("Agent").tag("agent")
-                    Text("错误").tag("error")
+                    Text("Errors").tag("error")
                 }
                 .pickerStyle(.segmented)
                 .frame(width: 310)
                 Spacer()
-                Button("复制全部") {
+                Button("Copy all") {
                     let text = filtered.map { "[\($0.timestamp.ISO8601Format())] [\($0.level)] [\($0.scope)] \($0.message)" }.joined(separator: "\n")
                     NSPasteboard.general.clearContents()
                     NSPasteboard.general.setString(text, forType: .string)
                 }.buttonStyle(.bordered).controlSize(.small)
                 Button("Finder") { store.revealInFinder(store.appLog.fileURL.path) }
                     .buttonStyle(.bordered).controlSize(.small)
-                Button("清空") {
+                Button("Clear") {
                     Task { await store.appLog.clear(); lines = [] }
                 }.buttonStyle(.bordered).controlSize(.small)
-                Button("关闭") { dismiss() }.buttonStyle(.borderedProminent).controlSize(.small)
+                Button("Close") { dismiss() }.buttonStyle(.borderedProminent).controlSize(.small)
             }
             .padding(14)
             .background(Color(red: 0.12, green: 0.13, blue: 0.16))
@@ -46,7 +46,7 @@ struct AppLogsView: View {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 4) {
                         if filtered.isEmpty {
-                            Text("暂无匹配的运行日志（落盘位置：\(store.appLog.fileURL.path)）")
+                            Text("No matching log entries. Log file: \(store.appLog.fileURL.path)")
                                 .font(InterfaceTypography.code).foregroundStyle(.secondary).padding(16)
                         }
                         ForEach(filtered) { item in

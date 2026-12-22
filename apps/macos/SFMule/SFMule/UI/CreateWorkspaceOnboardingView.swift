@@ -44,14 +44,14 @@ struct CreateWorkspaceOnboardingView: View {
                     Image("MuleMascot")
                         .resizable().scaledToFill().frame(width: 46, height: 46)
                         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                        .accessibilityLabel("SFMule 吉祥物")
+                        .accessibilityLabel("SFMule mascot")
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("欢迎使用 SFMule").font(.title2.bold())
+                        Text("Welcome to SFMule").font(.title2.bold())
                         OnboardingStepHeader(currentStep: step)
                     }
                     Spacer()
                     Button { store.showAppLogs = true } label: {
-                        Label("App 日志", systemImage: "terminal")
+                        Label("App Logs", systemImage: "terminal")
                     }.buttonStyle(.bordered).controlSize(.small)
                 }
 
@@ -72,15 +72,15 @@ struct CreateWorkspaceOnboardingView: View {
                 footerBar
             }
             .padding(26)
-            .frame(maxWidth: 680)
+            .frame(maxWidth: step == 4 ? 720 : 680)
             .background(Color(red: 0.13, green: 0.14, blue: 0.18), in: RoundedRectangle(cornerRadius: 14))
             .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.white.opacity(0.1)))
             .padding(28)
         }
         .sheet(item: $configuringPreset) { preset in
             VStack(alignment: .leading, spacing: 12) {
-                Text("@\(preset.defaultUsername) 的扩展").font(.headline)
-                Text("角色指令").font(.caption.weight(.semibold))
+                Text("Extensions for @\(preset.defaultUsername)").font(.headline)
+                Text("Role instructions").font(.caption.weight(.semibold))
                 TextEditor(text: Binding(
                     get: { perPresetInstructions[preset.id] ?? preset.systemInstruction },
                     set: { perPresetInstructions[preset.id] = $0 }
@@ -101,12 +101,12 @@ struct CreateWorkspaceOnboardingView: View {
                         set: { perPresetRepositorySkills[preset.id] = $0 }
                     )
                 )
-                Button("完成选择") { configuringPreset = nil }.frame(maxWidth: .infinity, alignment: .trailing)
+                Button("Done") { configuringPreset = nil }.frame(maxWidth: .infinity, alignment: .trailing)
             }
             .padding(22).frame(width: 580)
         }
-        .confirmationDialog("从官方目录安装所选 Plugin 并导入外部 Skill？扩展仅供对应 Agent 使用，可能包含工具或可执行钩子。请先核对来源。", isPresented: $confirmExtensions) {
-            Button("确认并完成配置") { Task { await finishAll() } }
+        .confirmationDialog("Install the selected plugins and import external skills? They apply only to the corresponding agent and may contain tools or executable hooks. Verify the sources first.", isPresented: $confirmExtensions) {
+            Button("Confirm and finish setup") { Task { await finishAll() } }
         }
         .preferredColorScheme(.dark)
         .onAppear {
@@ -128,12 +128,12 @@ struct CreateWorkspaceOnboardingView: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("第一步：检测本机命令行与登录状态").font(.headline)
-                    Text("SFMule 直接托管你本机的 CLI 工具（如 Copilot CLI），无需内置 Node.js。未登录时请先完成官方登录。")
+                    Text("Step 1: Check your CLI and sign-in").font(.headline)
+                    Text("SFMule uses your local CLI, such as Copilot CLI. It does not bundle Node.js. Sign in through the CLI to get started.")
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer()
-                Button(checkingCLI ? "检测中…" : "重新检测") { Task { await refreshCLI() } }
+                Button(checkingCLI ? "Checking…" : "Check again") { Task { await refreshCLI() } }
                     .buttonStyle(.bordered).controlSize(.small).disabled(checkingCLI)
             }
 
@@ -147,7 +147,7 @@ struct CreateWorkspaceOnboardingView: View {
                             Text(status.provider.displayName).font(.callout.weight(.semibold))
                             if let ver = status.version { Text(ver).font(.caption).foregroundStyle(.secondary) }
                             if !status.provider.isSupportedInV1 {
-                                Text("下阶段启用").font(.caption2).padding(.horizontal, 6).padding(.vertical, 1)
+                                Text("Coming later").font(.caption2).padding(.horizontal, 6).padding(.vertical, 1)
                                     .background(Color.white.opacity(0.1), in: Capsule())
                             }
                         }
@@ -156,12 +156,12 @@ struct CreateWorkspaceOnboardingView: View {
                         }
                         Text(status.authDetail).font(.caption).foregroundStyle(.secondary)
                         if !status.isInstalled && status.provider == .copilot {
-                            Text("安装命令：brew install --cask copilot-cli").font(InterfaceTypography.code).foregroundStyle(.cyan)
+                            Text("Install with: brew install --cask copilot-cli").font(InterfaceTypography.code).foregroundStyle(.cyan)
                         }
                     }
                     Spacer()
                     if status.isInstalled {
-                        Button(status.isAuthenticated ? "重新登录" : "引导官方登录") {
+                        Button(status.isAuthenticated ? "Sign in again" : "Sign in with CLI") {
                             Task { await store.launchCLILogin(status.provider) }
                         }
                         .buttonStyle(.borderedProminent).controlSize(.small)
@@ -171,7 +171,7 @@ struct CreateWorkspaceOnboardingView: View {
                 .background(Color.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 10))
             }
 
-            Picker("默认执行权限策略", selection: $store.permissionMode) {
+            Picker("Default permission policy", selection: $store.permissionMode) {
                 ForEach(PermissionMode.allCases) { mode in Text(mode.title).tag(mode) }
             }
             .pickerStyle(.segmented)
@@ -180,22 +180,22 @@ struct CreateWorkspaceOnboardingView: View {
 
     private var step2ModelPreference: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("第二步：选择优先使用的 CLI 引擎与默认模型").font(.headline)
-            Text("这里选好的模型会作为后续新建工作区和 Agent 的默认模型，每个 Agent 也可以随时单独改配。")
+            Text("Step 2: Choose a CLI and model").font(.headline)
+            Text("New workspaces and agents use this default model. You can change the model for any agent later.")
                 .font(.caption).foregroundStyle(.secondary)
 
-            Picker("默认 CLI 引擎", selection: $store.defaultProvider) {
+            Picker("Default CLI", selection: $store.defaultProvider) {
                 ForEach(CLIProviderKind.allCases) { p in
-                    Text(p.isSupportedInV1 ? p.displayName : "\(p.displayName)（下阶段启用）").tag(p)
+                    Text(p.isSupportedInV1 ? p.displayName : String(localized: "\(p.displayName) (coming later)")).tag(p)
                 }
             }
 
             VStack(alignment: .leading, spacing: 6) {
-                Text("优先模型").font(.callout.weight(.medium))
+                Text("Preferred model").font(.callout.weight(.medium))
                 Picker("", selection: $selectedDefaultModelOption) {
                     ForEach(AgentModelCatalog.copilotOptions) { opt in Text(opt.label).tag(opt.id) }
                     Divider()
-                    Text("自定义模型 ID…").tag(AgentModelCatalog.customSentinel)
+                    Text("Custom model ID…").tag(AgentModelCatalog.customSentinel)
                 }
                 .labelsHidden()
                 .onChange(of: selectedDefaultModelOption) { _, next in
@@ -203,7 +203,7 @@ struct CreateWorkspaceOnboardingView: View {
                 }
 
                 if selectedDefaultModelOption == AgentModelCatalog.customSentinel {
-                    TextField("输入自定义模型 ID（如 gemini-4-neon）", text: $customDefaultModel)
+                    TextField("Enter a custom model ID (e.g. gemini-4-neon)", text: $customDefaultModel)
                         .textFieldStyle(.roundedBorder)
                         .onChange(of: customDefaultModel) { _, val in
                             let clean = val.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -216,8 +216,8 @@ struct CreateWorkspaceOnboardingView: View {
 
     private var step3CreateWorkspace: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("第三步：创建 Workspace").font(.headline)
-            Picker("工作区模式", selection: $workspaceMode) {
+            Text("Step 3: Create a workspace").font(.headline)
+            Picker("Workspace mode", selection: $workspaceMode) {
                 ForEach(WorkspaceMode.allCases) { mode in Text(mode.title).tag(mode) }
             }
             .pickerStyle(.segmented)
@@ -225,32 +225,32 @@ struct CreateWorkspaceOnboardingView: View {
             .onChange(of: workspaceMode) { _, _ in errorMessage = "" }
 
             if workspaceMode == .gitWorktree {
-                Text("系统将自动 git clone 到受管目录，并为每条新 Thread 自动创建独立 Worktree 与分支，支持提交与合入 PR。")
+                Text("SFMule clones the repository into a managed folder. Each new thread gets its own Git worktree and branch, with support for creating and merging pull requests.")
                     .font(.caption).foregroundStyle(.secondary)
 
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("Git 仓库地址（必填）").font(.callout.weight(.medium))
+                    Text("Git repository address (required)").font(.callout.weight(.medium))
                     HStack(spacing: 8) {
-                        TextField("https://github.com/owner/repo.git 或 git@github.com:owner/repo.git 或本地路径", text: $gitURL)
+                        TextField("HTTPS, SSH, or local Git repository path", text: $gitURL)
                             .textFieldStyle(.roundedBorder).disabled(pendingClone)
-                        Button("选本地仓库…") { pickLocalRepo() }
+                        Button("Choose local repo…") { pickLocalRepo() }
                             .buttonStyle(.bordered).disabled(pendingClone)
                     }
                 }
 
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("Workspace 名称（选填）").font(.callout.weight(.medium))
-                    TextField("留空自动使用仓库名称", text: $name)
+                    Text("Workspace name (optional)").font(.callout.weight(.medium))
+                    TextField("Defaults to the repository name", text: $name)
                         .textFieldStyle(.roundedBorder).disabled(pendingClone)
                 }
 
-                Text("目录结构：\(store.paths.workspacesDir.path)/<id>/{repo, worktrees, agents, artifacts}")
+                Text("Workspace layout: \(store.paths.workspacesDir.path)/<id>/{repo, worktrees, agents, artifacts}")
                     .font(InterfaceTypography.code).foregroundStyle(.secondary)
 
                 if pendingClone || !cloneLogs.isEmpty {
                     VStack(alignment: .leading, spacing: 6) {
                         HStack {
-                            Text(progressStage.isEmpty ? "正在准备克隆…" : progressStage).font(.caption.weight(.semibold))
+                            Text(progressStage.isEmpty ? String(localized: "Preparing to clone…") : progressStage).font(.caption.weight(.semibold))
                             Spacer()
                             if let pct = progressFraction {
                                 Text("\(Int(pct * 100))%").font(.caption.monospaced()).foregroundStyle(.cyan)
@@ -280,26 +280,26 @@ struct CreateWorkspaceOnboardingView: View {
                     }
                 }
             } else {
-                Text("始终直接使用你选择的单一本机目录开发，不克隆、不创建 Worktree/PR，也不自动 git commit/push；多 Thread 并发时共享该目录。")
+                Text("Work directly in one local folder. SFMule does not clone it, create worktrees or pull requests, or commit and push automatically. All threads share the folder.")
                     .font(.caption).foregroundStyle(.secondary)
 
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("本地项目目录（必填）").font(.callout.weight(.medium))
+                    Text("Local project folder (required)").font(.callout.weight(.medium))
                     HStack(spacing: 8) {
-                        TextField("选择或输入本机项目目录（例如 ~/projects/my-app）", text: $localFolderPath)
+                        TextField("Choose or enter a local folder (e.g. ~/projects/my-app)", text: $localFolderPath)
                             .textFieldStyle(.roundedBorder).disabled(pendingClone)
-                        Button("选择本地目录…") { pickLocalFolder() }
+                        Button("Choose local folder…") { pickLocalFolder() }
                             .buttonStyle(.bordered).disabled(pendingClone)
                     }
                 }
 
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("Workspace 名称（选填）").font(.callout.weight(.medium))
-                    TextField("留空自动使用目录名称", text: $name)
+                    Text("Workspace name (optional)").font(.callout.weight(.medium))
+                    TextField("Defaults to the folder name", text: $name)
                         .textFieldStyle(.roundedBorder).disabled(pendingClone)
                 }
 
-                Text("安全说明：SFMule 仅在 \(store.paths.workspacesDir.path)/<id>/ 保存聊天、Agent 配置与附件；删除工作区不会删除或移动你的本机目录。")
+                Text("SFMule stores chats, agent settings, and attachments in \(store.paths.workspacesDir.path)/<id>/. Deleting this workspace does not move or delete your local folder.")
                     .font(InterfaceTypography.code).foregroundStyle(.secondary)
             }
         }
@@ -307,8 +307,8 @@ struct CreateWorkspaceOnboardingView: View {
 
     private var step4ConfigureAgents: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("第四步：为「\(createdWorkspace?.name ?? "当前工作区")」配置首批 Agent").font(.headline)
-            Text("勾选要立即加入群聊的角色（默认使用你刚才选好的 \(store.defaultModel)，也可为单个角色另选模型；进入聊天后随时可增删）。")
+            Text("Step 4: Add agents to \(createdWorkspace?.name ?? String(localized: "this workspace"))").font(.headline)
+            Text("Select the agents to start with. They use \(store.defaultModel) unless you pick another model. You can add or remove agents later.")
                 .font(.caption).foregroundStyle(.secondary)
 
             ScrollView {
@@ -328,7 +328,7 @@ struct CreateWorkspaceOnboardingView: View {
                                     Text(preset.roleLabel).font(InterfaceTypography.metadata).padding(.horizontal, 6).padding(.vertical, 1)
                                         .background(Color.purple.opacity(0.25), in: Capsule())
                                     let isCore = RolePresets.defaultSelectedIDs.contains(preset.id)
-                                    Text(isCore ? "默认核心" : "按需可选")
+                                    Text(isCore ? "Core" : "Optional")
                                         .font(InterfaceTypography.metadata)
                                         .padding(.horizontal, 6).padding(.vertical, 1)
                                         .background((isCore ? Color.mint : Color.gray).opacity(0.18), in: Capsule())
@@ -338,7 +338,7 @@ struct CreateWorkspaceOnboardingView: View {
                             }
                             Spacer()
                             if checked {
-                                Button("指令 / 扩展") { configuringPreset = preset }
+                                Button("Instructions / Extensions") { configuringPreset = preset }
                                     .buttonStyle(.bordered).controlSize(.small)
                                 Picker("", selection: Binding(
                                     get: { perPresetModels[preset.id] ?? store.defaultModel },
@@ -354,30 +354,30 @@ struct CreateWorkspaceOnboardingView: View {
                     }
                 }
             }
-            .frame(maxHeight: 260)
+            .frame(maxHeight: 285)
         }
     }
 
     private var footerBar: some View {
         HStack(spacing: 10) {
             if step > initialStep && step < 4 {
-                Button("上一步") { errorMessage = ""; step -= 1 }.buttonStyle(.bordered).disabled(pendingClone)
+                Button("Back") { errorMessage = ""; step -= 1 }.buttonStyle(.bordered).disabled(pendingClone)
             }
             if canCancel && step < 4 {
-                Button("取消") { store.dismissOnboarding() }.buttonStyle(.bordered).disabled(pendingClone)
+                Button("Cancel") { store.dismissOnboarding() }.buttonStyle(.bordered).disabled(pendingClone)
             }
             Spacer()
             switch step {
             case 1:
                 let ready = selectedCLIStatus?.isInstalled == true && selectedCLIStatus?.isAuthenticated == true
                 if !ready {
-                    Button("暂时跳过继续") { errorMessage = ""; step = 2 }.buttonStyle(.bordered)
+                    Button("Skip for now") { errorMessage = ""; step = 2 }.buttonStyle(.bordered)
                 }
-                Button("下一步：选择模型") { errorMessage = ""; step = 2 }
+                Button("Next: Choose a model") { errorMessage = ""; step = 2 }
                     .buttonStyle(.borderedProminent)
                     .disabled(!ready)
             case 2:
-                Button("下一步：创建工作区") { errorMessage = ""; step = 3 }
+                Button("Next: Create workspace") { errorMessage = ""; step = 3 }
                     .buttonStyle(.borderedProminent)
             case 3:
                 if workspaceMode == .gitWorktree {
@@ -386,7 +386,7 @@ struct CreateWorkspaceOnboardingView: View {
                     } label: {
                         HStack(spacing: 8) {
                             if pendingClone { ProgressView().controlSize(.small) }
-                            Text(pendingClone ? "正在 Clone…" : "克隆并进入下一步：配置 Agent")
+                            Text(pendingClone ? "Cloning…" : "Clone and choose agents")
                         }
                     }
                     .buttonStyle(.borderedProminent)
@@ -397,14 +397,14 @@ struct CreateWorkspaceOnboardingView: View {
                     } label: {
                         HStack(spacing: 8) {
                             if pendingClone { ProgressView().controlSize(.small) }
-                            Text(pendingClone ? "正在创建…" : "创建并进入下一步：配置 Agent")
+                            Text(pendingClone ? "Creating…" : "Create and choose agents")
                         }
                     }
                     .buttonStyle(.borderedProminent)
                     .disabled(pendingClone || localFolderPath.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
             default:
-                Button(finishingAgents ? "正在初始化…" : "完成并进入聊天（已选 \(selectedPresets.count) 个 Agent）") {
+                Button(finishingAgents ? "Finishing setup…" : "Open workspace (\(selectedPresets.count) selected)") {
                     if selectedPresets.contains(where: {
                         !(perPresetPlugins[$0] ?? []).isEmpty || !(perPresetSkills[$0] ?? "").isEmpty
                             || !(perPresetRepositorySkills[$0] ?? []).isEmpty
@@ -452,7 +452,7 @@ struct CreateWorkspaceOnboardingView: View {
     }
 
     private func runCloneStep() async {
-        pendingClone = true; errorMessage = ""; progressFraction = 0.02; progressStage = "准备克隆仓库…"; cloneLogs = []
+        pendingClone = true; errorMessage = ""; progressFraction = 0.02; progressStage = String(localized: "Preparing repository clone…"); cloneLogs = []
         do {
             let ws = try await store.createGitWorkspace(gitURL: gitURL, name: name) { progress in
                 Task { @MainActor in
@@ -466,7 +466,7 @@ struct CreateWorkspaceOnboardingView: View {
             step = 4
         } catch {
             errorMessage = error.localizedDescription
-            progressStage = "克隆失败"
+            progressStage = String(localized: "Clone failed")
         }
         pendingClone = false
     }

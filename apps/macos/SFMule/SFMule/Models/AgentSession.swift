@@ -5,12 +5,12 @@ nonisolated enum AgentSessionStatus: String, Codable, Sendable {
 
     var label: String {
         switch self {
-        case .running: "运行中"
-        case .idle: "回合完成"
-        case .failed: "失败"
-        case .stopped: "已停止"
-        case .interrupted: "运行已中断"
-        case .imported: "历史恢复"
+        case .running: String(localized: "Running")
+        case .idle: String(localized: "Turn complete")
+        case .failed: String(localized: "Failed")
+        case .stopped: String(localized: "Stopped")
+        case .interrupted: String(localized: "Interrupted")
+        case .imported: String(localized: "Restored from history")
         }
     }
 }

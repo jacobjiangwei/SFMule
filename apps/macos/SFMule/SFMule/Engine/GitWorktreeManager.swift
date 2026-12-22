@@ -104,7 +104,7 @@ actor GitWorktreeManager {
         let repoDir = paths.repoDir(id)
         try paths.ensureWorkspaceDirs(id)
         await appLog.log("info", scope: "git", "开始克隆仓库 \(cleanURL) → \(repoDir.path)")
-        onProgress(GitCloneProgress(stage: "正在连接远程仓库…", fraction: 0.05, line: "$ git clone --progress \(cleanURL) repo"))
+        onProgress(GitCloneProgress(stage: String(localized: "Connecting to repository…"), fraction: 0.05, line: "$ git clone --progress \(cleanURL) repo"))
         let cloneRes = try await ShellRunner.runStreaming(
             executable: "git",
             arguments: ["clone", "--progress", "--", cleanURL, repoDir.path],
@@ -121,23 +121,23 @@ actor GitWorktreeManager {
             await appLog.log("error", scope: "git", "克隆失败（exit \(cloneRes.exitCode)）：\(err.prefix(300))")
             throw StoreError.invalid("Git Clone 失败：\(err.prefix(260))")
         }
-        onProgress(GitCloneProgress(stage: "正在检测默认分支并初始化工作区…", fraction: 0.96, line: "检测默认分支…"))
+        onProgress(GitCloneProgress(stage: String(localized: "Setting up the workspace…"), fraction: 0.96, line: String(localized: "Detecting the default branch…")))
         let branch = await detectDefaultBranch(repoDir: repoDir)
         let ws = try await db.createWorkspaceRecord(id: id, name: info.name, shortName: info.shortName, gitURL: cleanURL, defaultBranch: branch, rootPath: rootDir.path, repoPath: repoDir.path)
         await appLog.log("info", scope: "git", "Workspace「\(ws.name)」克隆完成（默认分支 \(branch)）")
-        onProgress(GitCloneProgress(stage: "完成", fraction: 1.0, line: "Workspace \(ws.name) 初始化完成（分支：\(branch)）"))
+        onProgress(GitCloneProgress(stage: String(localized: "Complete"), fraction: 1.0, line: String(localized: "Workspace \(ws.name) is ready (branch: \(branch))")))
         return ws
     }
 
     private static func parseCloneProgress(_ line: String) -> GitCloneProgress {
         let pctMatch = line.range(of: "([0-9]{1,3})%", options: .regularExpression)
         let rawPct = pctMatch.flatMap { Double(line[$0].dropLast()) }.map { min(max($0 / 100.0, 0), 1) }
-        if line.contains("Counting objects") { return GitCloneProgress(stage: "正在统计对象…", fraction: 0.12, line: line) }
-        if line.contains("Compressing objects") { return GitCloneProgress(stage: "远端正在压缩对象…", fraction: rawPct.map { 0.15 + $0 * 0.15 }, line: line) }
-        if line.contains("Receiving objects") { return GitCloneProgress(stage: "正在下载仓库数据…", fraction: rawPct.map { 0.30 + $0 * 0.45 }, line: line) }
-        if line.contains("Resolving deltas") { return GitCloneProgress(stage: "正在解压校验变更…", fraction: rawPct.map { 0.75 + $0 * 0.12 }, line: line) }
-        if line.contains("Updating files") { return GitCloneProgress(stage: "正在检出工作区文件…", fraction: rawPct.map { 0.87 + $0 * 0.10 }, line: line) }
-        return GitCloneProgress(stage: "正在克隆仓库…", fraction: rawPct, line: line)
+        if line.contains("Counting objects") { return GitCloneProgress(stage: String(localized: "Counting objects…"), fraction: 0.12, line: line) }
+        if line.contains("Compressing objects") { return GitCloneProgress(stage: String(localized: "Compressing objects…"), fraction: rawPct.map { 0.15 + $0 * 0.15 }, line: line) }
+        if line.contains("Receiving objects") { return GitCloneProgress(stage: String(localized: "Downloading repository data…"), fraction: rawPct.map { 0.30 + $0 * 0.45 }, line: line) }
+        if line.contains("Resolving deltas") { return GitCloneProgress(stage: String(localized: "Resolving deltas…"), fraction: rawPct.map { 0.75 + $0 * 0.12 }, line: line) }
+        if line.contains("Updating files") { return GitCloneProgress(stage: String(localized: "Checking out files…"), fraction: rawPct.map { 0.87 + $0 * 0.10 }, line: line) }
+        return GitCloneProgress(stage: String(localized: "Cloning repository…"), fraction: rawPct, line: line)
     }
 
     func submitPR(worktree: ThreadWorktree, title: String, commitMessage: String?) async throws -> ThreadWorktree {

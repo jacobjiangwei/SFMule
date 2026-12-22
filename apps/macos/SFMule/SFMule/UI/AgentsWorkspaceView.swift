@@ -1,9 +1,15 @@
 import SwiftUI
 
-private enum AgentDetailTab: String, CaseIterable {
-    case logs = "实时活动"
-    case usage = "用量与投入"
-    case config = "配置与指令"
+private enum AgentDetailTab: CaseIterable {
+    case logs, usage, config
+
+    var title: LocalizedStringKey {
+        switch self {
+        case .logs: "Live activity"
+        case .usage: "Usage"
+        case .config: "Configuration"
+        }
+    }
 }
 
 struct AgentsWorkspaceView: View {
@@ -46,14 +52,14 @@ struct AgentsWorkspaceView: View {
         return VStack(spacing: 0) {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Agents（\(store.agents.count)）").font(.headline)
-                    Text(records == 0 ? "尚无已上报用量 · 点击任意 Agent 查看操作时间线与明细"
-                        : "已记录：\(UsageFormat.tokens(totalTokens)) tokens · \(UsageFormat.reportedCredits(totalCredits, records: records, unknown: unknownCredits)) credits")
+                    Text("Agents (\(store.agents.count))").font(.headline)
+                    Text(records == 0 ? "No usage reported yet. Select an agent for its activity and details."
+                        : "Recorded: \(UsageFormat.tokens(totalTokens)) tokens · \(UsageFormat.reportedCredits(totalCredits, records: records, unknown: unknownCredits)) credits")
                         .font(InterfaceTypography.secondary).foregroundStyle(.secondary)
                 }
                 Spacer()
                 Button { store.showAddAgent = true } label: {
-                    Label("添加 Agent", systemImage: "plus")
+                    Label("Add Agent", systemImage: "plus")
                 }
                 .buttonStyle(.borderedProminent).controlSize(.small)
             }
@@ -63,8 +69,8 @@ struct AgentsWorkspaceView: View {
 
             if store.agents.isEmpty {
                 VStack(spacing: 10) {
-                    Text("当前工作区还没有 Agent").font(.headline)
-                    Button("添加第一个 Agent") { store.showAddAgent = true }.buttonStyle(.borderedProminent)
+                    Text("No agents in this workspace").font(.headline)
+                    Button("Add your first agent") { store.showAddAgent = true }.buttonStyle(.borderedProminent)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
@@ -107,7 +113,7 @@ struct AgentsWorkspaceView: View {
                                         usageChip("Tokens", UsageFormat.reportedTokens(usage.totalTokens, usage), .cyan)
                                         usageChip("Cache", UsageFormat.reportedTokens(usage.cacheReadTokens, usage), .mint)
                                         usageChip("Credits", UsageFormat.reportedCredits(usage), .orange)
-                                        usageChip("调用", UsageFormat.reportedCalls(usage), .secondary)
+                                        usageChip(String(localized: "Calls"), UsageFormat.reportedCalls(usage), .secondary)
                                     }
                                 }
                                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -130,14 +136,14 @@ struct AgentsWorkspaceView: View {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 8) {
                     Button { store.selectedAgentID = nil } label: {
-                        Label("全部 Agents", systemImage: "chevron.left")
+                        Label("All agents", systemImage: "chevron.left")
                     }.buttonStyle(.bordered).controlSize(.small).fixedSize()
                     Spacer(minLength: 8)
-                    Button("目录") {
+                    Button("Folder") {
                         store.revealInFinder(store.paths.agentHomeDir(wsID, agentID: member.id).path)
                     }.buttonStyle(.bordered).controlSize(.small).fixedSize()
                     if live.status == .working {
-                        Button("停止回合", role: .destructive) {
+                        Button("Stop turn", role: .destructive) {
                             Task { await store.stopAgent(member.id) }
                         }.buttonStyle(.bordered).controlSize(.small).fixedSize()
                     }
@@ -171,8 +177,8 @@ struct AgentsWorkspaceView: View {
             Divider().overlay(Color.white.opacity(0.08))
 
             HStack {
-                Picker("Agent 详情", selection: $detailTab) {
-                    ForEach(AgentDetailTab.allCases, id: \.self) { t in Text(t.rawValue).tag(t) }
+                Picker("Agent details", selection: $detailTab) {
+                    ForEach(AgentDetailTab.allCases, id: \.self) { t in Text(t.title).tag(t) }
                 }
                 .labelsHidden().pickerStyle(.segmented).frame(width: 300)
                 Spacer()
@@ -210,7 +216,7 @@ struct AgentsWorkspaceView: View {
     }
 
     private func quickModelPicker(_ config: AgentConfig) -> some View {
-        Picker("模型", selection: $selectedModelOption) {
+        Picker("Model", selection: $selectedModelOption) {
             ForEach(AgentModelCatalog.copilotOptions) { opt in Text(opt.id).tag(opt.id) }
             if !AgentModelCatalog.contains(config.model) {
                 Text(config.model).tag(AgentModelCatalog.customSentinel)
@@ -230,32 +236,32 @@ struct AgentsWorkspaceView: View {
     }
 
     private func usageLabel(_ usage: AgentUsageSummary) -> some View {
-        Text(usage.recordCount == 0 ? "尚无已上报用量"
-            : "In \(UsageFormat.tokens(usage.inputTokens)) / Out \(UsageFormat.tokens(usage.outputTokens)) · Credits \(UsageFormat.reportedCredits(usage))（\(UsageFormat.reportedCalls(usage)) 次）")
+        Text(usage.recordCount == 0 ? "No usage reported yet"
+            : "In \(UsageFormat.tokens(usage.inputTokens)) / Out \(UsageFormat.tokens(usage.outputTokens)) · Credits \(UsageFormat.reportedCredits(usage)) · Calls \(UsageFormat.reportedCalls(usage))")
             .font(InterfaceTypography.secondary.monospaced()).foregroundStyle(.secondary).lineLimit(1)
     }
 
     private func configPane(config: AgentConfig) -> some View {
         ScrollView {
         VStack(alignment: .leading, spacing: 12) {
-            LabeledContent("CLI 引擎") {
-                Picker("CLI 引擎", selection: $providerDraft) {
+            LabeledContent("CLI provider") {
+                Picker("CLI provider", selection: $providerDraft) {
                     ForEach(CLIProviderKind.allCases) { p in
-                        Text(p.isSupportedInV1 ? p.displayName : "\(p.displayName)（下阶段）").tag(p)
+                        Text(p.isSupportedInV1 ? p.displayName : String(localized: "\(p.displayName) (planned)")).tag(p)
                     }
                 }.labelsHidden().frame(maxWidth: 280)
             }
-            LabeledContent("模型") {
-                Picker("模型", selection: $selectedModelOption) {
+            LabeledContent("Model") {
+                Picker("Model", selection: $selectedModelOption) {
                     ForEach(AgentModelCatalog.copilotOptions) { opt in Text(opt.label).tag(opt.id) }
                     Divider()
-                    Text("自定义模型 ID…").tag(AgentModelCatalog.customSentinel)
+                    Text("Custom model ID…").tag(AgentModelCatalog.customSentinel)
                 }.labelsHidden().frame(maxWidth: 280)
             }
             HStack(spacing: 12) {
-                Toggle("启用", isOn: $enabledDraft).toggleStyle(.switch).fixedSize()
+                Toggle("Enabled", isOn: $enabledDraft).toggleStyle(.switch).fixedSize()
                 Spacer()
-                Button("保存配置") {
+                Button("Save configuration") {
                     var updated = config
                     updated.provider = providerDraft
                     updated.model = selectedModelOption == AgentModelCatalog.customSentinel
@@ -269,9 +275,9 @@ struct AgentsWorkspaceView: View {
                 }.buttonStyle(.borderedProminent).controlSize(.small).fixedSize()
             }
             if selectedModelOption == AgentModelCatalog.customSentinel {
-                TextField("输入自定义模型 ID", text: $customModelDraft).textFieldStyle(.roundedBorder).frame(maxWidth: 280)
+                TextField("Enter a custom model ID", text: $customModelDraft).textFieldStyle(.roundedBorder).frame(maxWidth: 280)
             }
-            Text("系统指令").font(InterfaceTypography.secondary.weight(.semibold)).foregroundStyle(.secondary)
+            Text("System instructions").font(InterfaceTypography.secondary.weight(.semibold)).foregroundStyle(.secondary)
             TextEditor(text: $instructionDraft)
                 .font(InterfaceTypography.primary).scrollContentBackground(.hidden).padding(8)
                 .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
@@ -281,15 +287,15 @@ struct AgentsWorkspaceView: View {
                 selectedPlugins: $selectedPlugins, skillSource: $skillSource
             )
             HStack {
-                Text("MCP 服务 · 当前 Agent 独立启用").font(.callout.bold())
+                Text("MCP servers for this agent").font(.callout.bold())
                 Spacer()
-                Button("刷新列表") {
+                Button("Refresh list") {
                     if let wsID = store.activeWorkspaceID {
                         Task { await refreshMCPServers(workspaceID: wsID, agentID: config.memberID) }
                     }
                 }.buttonStyle(.borderless)
             }
-            Text("仅启用选中的外部/内置 MCP；SFMule 群聊桥接始终可用。切换后保存配置，下个回合生效。")
+            Text("Only selected MCP servers are enabled; the SFMule bridge is always available. Saved changes apply on the next turn.")
                 .font(InterfaceTypography.secondary).foregroundStyle(.secondary)
             ForEach(mcpChoices, id: \.self) { name in
                 Toggle(name, isOn: Binding(
@@ -301,8 +307,8 @@ struct AgentsWorkspaceView: View {
                 )).toggleStyle(.switch).font(InterfaceTypography.secondary)
             }
             if !mcpError.isEmpty { Text(mcpError).font(.caption).foregroundStyle(.red) }
-            Text("常用 CLI 工具 · 当前 Agent 独立启用").font(.callout.bold())
-            Text("关闭后模型不再看到该工具；已开启的工具仍受安全确认模式逐项审批。")
+            Text("CLI tools for this agent").font(.callout.bold())
+            Text("The model cannot see disabled tools. Enabled tools still require approval in Ask mode.")
                 .font(InterfaceTypography.secondary).foregroundStyle(.secondary)
             ForEach(AgentToolCatalog.builtins, id: \.id) { tool in
                 Toggle("\(tool.label)（\(tool.id)）", isOn: Binding(

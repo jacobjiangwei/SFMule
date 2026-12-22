@@ -32,7 +32,7 @@ struct MarkdownCodeBlockView: View {
                         copied = false
                     }
                 } label: {
-                    Label(copied ? "已复制" : "复制", systemImage: copied ? "checkmark" : "doc.on.doc")
+                    Label(copied ? "Copied" : "Copy", systemImage: copied ? "checkmark" : "doc.on.doc")
                         .font(InterfaceTypography.metadata)
                         .foregroundStyle(copied ? .green : .secondary)
                 }
@@ -65,8 +65,8 @@ struct MarkdownCodeBlockView: View {
                         .padding(.trailing, 12)
                         .padding(.leading, lines.count > 1 ? 0 : 10)
                         .contextMenu {
-                            if let onCopyLink { Button("复制消息链接", action: onCopyLink) }
-                            Button("复制源码") {
+                            if let onCopyLink { Button("Copy message link", action: onCopyLink) }
+                            Button("Copy source") {
                                 NSPasteboard.general.clearContents()
                                 NSPasteboard.general.setString(source, forType: .string)
                             }

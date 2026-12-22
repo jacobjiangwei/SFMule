@@ -3,7 +3,7 @@ import SwiftUI
 
 struct OnboardingStepHeader: View {
     let currentStep: Int
-    private let labels = ["1. 命令行检测", "2. 优先模型", "3. 创建工作区", "4. 配置 Agent"]
+    private let labels = [String(localized: "1. CLI check"), String(localized: "2. Model"), String(localized: "3. Workspace"), String(localized: "4. Agents")]
 
     var body: some View {
         HStack(spacing: 8) {

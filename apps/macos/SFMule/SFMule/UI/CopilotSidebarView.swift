@@ -33,7 +33,7 @@ struct CopilotSidebarView: View {
                     Text(store.activeWorkspace?.name ?? "SFMule")
                         .font(.headline).foregroundStyle(.white).lineLimit(1)
                     if let ws = store.activeWorkspace {
-                        Text(ws.isLocalFolder ? "本地目录 · 无 Worktree" : (ws.usesWorktrees ? "\(ws.defaultBranch) · Git Workspace" : "本地工作区"))
+                        Text(ws.isLocalFolder ? "Local folder · No worktree" : (ws.usesWorktrees ? "\(ws.defaultBranch) · Git workspace" : "Local workspace"))
                             .font(InterfaceTypography.metadata).foregroundStyle(.white.opacity(0.68)).lineLimit(1)
                     }
                 }
@@ -46,12 +46,12 @@ struct CopilotSidebarView: View {
                         .background(Color.white.opacity(0.10), in: RoundedRectangle(cornerRadius: 7))
                 }
                 .buttonStyle(.plain)
-                .help("开启新话题")
+                .help("Start a thread")
             }
             .padding(.horizontal, 14).padding(.vertical, 11)
             Divider().overlay(Color.white.opacity(0.08))
 
-            TextField("搜索主题、回复或 #编号", text: $sidebarSearch)
+            TextField("Search threads, replies, or #ID", text: $sidebarSearch)
                 .textFieldStyle(.roundedBorder)
                 .padding(.horizontal, 12).padding(.top, 8).padding(.bottom, 6)
 
@@ -84,7 +84,7 @@ struct CopilotSidebarView: View {
                     store.inboxFilter = tab
                 } label: {
                     HStack(spacing: 4) {
-                        Text(tab.rawValue)
+                        Text(tab.title)
                             .font(InterfaceTypography.metadata.weight(selected ? .semibold : .regular))
                         if count > 0 {
                             Text("\(count)")
@@ -102,11 +102,16 @@ struct CopilotSidebarView: View {
             }
             Spacer()
             if store.unreadThreadCount > 0 {
-                Button("全已读") { Task { await store.markAllThreadsRead() } }
-                    .buttonStyle(.borderless)
-                    .font(.system(size: 11))
-                    .foregroundStyle(.white.opacity(0.68))
-                    .help("将全部话题与 @我 标记为已读")
+                Button {
+                    Task { await store.markAllThreadsRead() }
+                } label: {
+                    Label("Mark all read", systemImage: "checkmark.circle")
+                .labelStyle(.iconOnly)
+                }
+                .buttonStyle(.borderless)
+                .font(.system(size: 11))
+                .foregroundStyle(.white.opacity(0.68))
+                .help("Mark all threads and mentions as read")
             }
         }
     }
@@ -114,7 +119,7 @@ struct CopilotSidebarView: View {
     private var threadsSection: some View {
         VStack(alignment: .leading, spacing: 3) {
             if filteredThreads.isEmpty {
-                Text(store.inboxFilter == .all ? "暂无话题，点击右上角图标开启新话题" : "当前筛选下暂无话题")
+                Text(store.inboxFilter == .all ? "No threads yet. Use the compose button to start one." : "No threads match this filter.")
                     .font(InterfaceTypography.metadata).foregroundStyle(.white.opacity(0.5))
                     .padding(.horizontal, 14).padding(.vertical, 10)
             }
@@ -124,7 +129,7 @@ struct CopilotSidebarView: View {
             }
 
             if store.inboxHasMore {
-                Button("载入更多话题") {
+                Button("Load more threads") {
                     Task { await store.loadMoreInboxThreads() }
                 }
                 .buttonStyle(.borderless)
@@ -221,13 +226,13 @@ struct CopilotSidebarView: View {
         ))
         .padding(.horizontal, 8)
         .contextMenu {
-            Button(isUnread ? "标记为已读" : "标记为未读") {
+            Button(isUnread ? "Mark as read" : "Mark as unread") {
                 Task { await store.setThreadRead(item.id, read: isUnread) }
             }
-            Button("在 Finder 中打开原文 (T-\(item.id).md)") {
+            Button("Reveal thread Markdown in Finder (T-\(item.id).md)") {
                 Task { await store.openThreadMarkdownInFinder(threadID: item.id) }
             }
-            Button("复制话题链接") { store.copyMessageLink(item.root) }
+            Button("Copy thread link") { store.copyMessageLink(item.root) }
         }
     }
 
@@ -239,7 +244,7 @@ struct CopilotSidebarView: View {
                 Spacer()
                 Button { store.showAddAgent = true } label: {
                     Image(systemName: "plus").font(.caption).foregroundStyle(.white.opacity(0.7))
-                }.buttonStyle(.plain).help("添加 Agent")
+                }.buttonStyle(.plain).help("Add Agent")
             }
             .padding(.horizontal, 14).padding(.top, 6)
 
@@ -272,7 +277,7 @@ struct CopilotSidebarView: View {
         let first = body.components(separatedBy: .newlines)
             .map { $0.trimmingCharacters(in: .whitespaces) }
             .first(where: { !$0.isEmpty }) ?? body
-        return first.isEmpty ? "（无标题话题）" : first
+        return first.isEmpty ? String(localized: "Untitled thread") : first
     }
 
     private func statusColor(_ status: AgentRunStatus) -> Color {

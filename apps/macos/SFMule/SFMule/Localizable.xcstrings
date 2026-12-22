@@ -1,0 +1,4526 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "%@ (coming later)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@（下阶段启用）"
+          }
+        }
+      }
+    },
+    "%@ (planned)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@（下阶段）"
+          }
+        }
+      }
+    },
+    "%@ requests permission": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 请求执行操作"
+          }
+        }
+      }
+    },
+    "%@ · Git workspace": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · Git 工作区"
+          }
+        }
+      }
+    },
+    "%@ · Steps: %lld · %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · %lld 步 · %@"
+          }
+        }
+      }
+    },
+    "%@ · Turns: %lld · Entries: %lld": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · %lld 回合 · %lld 条"
+          }
+        }
+      }
+    },
+    "+ Create PR": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "+ 创建 PR"
+          }
+        }
+      }
+    },
+    "1. CLI check": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1. 命令行检测"
+          }
+        }
+      }
+    },
+    "1. Role": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1. 选择角色"
+          }
+        }
+      }
+    },
+    "2. Identity and instructions": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "2. 身份与指令"
+          }
+        }
+      }
+    },
+    "2. Model": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "2. 优先模型"
+          }
+        }
+      }
+    },
+    "3. Skills": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "3. Skills 确认"
+          }
+        }
+      }
+    },
+    "3. Workspace": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "3. 创建工作区"
+          }
+        }
+      }
+    },
+    "4. Agents": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "4. 配置 Agent"
+          }
+        }
+      }
+    },
+    "@username (generated if blank)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "@username（留空自动生成）"
+          }
+        }
+      }
+    },
+    "A steady little mule for working with coding agents.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "像可靠的小骡子一样，陪你和 coding agents 一起搬运创意。"
+          }
+        }
+      }
+    },
+    "Activity": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "运行详情"
+          }
+        }
+      }
+    },
+    "Add Agent": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "添加 Agent"
+          }
+        }
+      }
+    },
+    "Add an agent": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "添加新 Agent"
+          }
+        }
+      }
+    },
+    "Add your first agent": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "添加第一个 Agent"
+          }
+        }
+      }
+    },
+    "After deletion, setup starts again at step 1.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "删除后将回到第 1 步引导。"
+          }
+        }
+      }
+    },
+    "Agent details": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agent 详情"
+          }
+        }
+      }
+    },
+    "Agent sessions and logs appear here when the agent starts work on a thread.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agent 开始处理话题后，会在此记录独立的 Session 和日志。"
+          }
+        }
+      }
+    },
+    "Agents": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "智能体"
+          }
+        }
+      }
+    },
+    "Agents (%lld)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agent（%lld）"
+          }
+        }
+      }
+    },
+    "Agents get a private folder at agents/<id>/{AGENT.md, skills/, logs/agent.jsonl}. They can use the local MCP bridge to reply and mention @you when they need input.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agent 将获得独立目录 agents/<id>/{AGENT.md, skills/, logs/agent.jsonl}，通过内置本机 MCP 与 WebSocket 读写群聊并在需求不清时 @you 寻求澄清。"
+          }
+        }
+      }
+    },
+    "All": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全部"
+          }
+        }
+      }
+    },
+    "All (%lld)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全部 (%lld)"
+          }
+        }
+      }
+    },
+    "All agents": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全部 Agents"
+          }
+        }
+      }
+    },
+    "All read": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全部已读"
+          }
+        }
+      }
+    },
+    "Allow all": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全放行模式（Allow All）"
+          }
+        }
+      }
+    },
+    "Allow once": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仅允许本次"
+          }
+        }
+      }
+    },
+    "App Logs": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "App 日志"
+          }
+        }
+      }
+    },
+    "Architect": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "架构师"
+          }
+        }
+      }
+    },
+    "As agents edit code, changed files and line-by-line diffs appear here.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agent 修改代码后，改动文件列表与红绿行级 Diff 会实时展示在这里。"
+          }
+        }
+      }
+    },
+    "Ask before running (recommended)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "安全确认模式（推荐）"
+          }
+        }
+      }
+    },
+    "Ask mode uses Copilot ACP to show a confirmation for each action. Allow all passes --allow-all to the CLI without prompting.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "安全确认模式通过 Copilot ACP 在原生窗口逐项请求批准（仅允许本次或拒绝）；全放行模式向 CLI 传入 --allow-all，不再逐项询问。"
+          }
+        }
+      }
+    },
+    "Attach an image or file": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "添加图片或文件附件"
+          }
+        }
+      }
+    },
+    "Auto (Copilot selects the model)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auto（由 Copilot 自动选择）"
+          }
+        }
+      }
+    },
+    "Auto-scroll": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自动滚动"
+          }
+        }
+      }
+    },
+    "Back": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上一步"
+          }
+        }
+      }
+    },
+    "Building…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "构建中…"
+          }
+        }
+      }
+    },
+    "Built-in and role-specific skills:": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "将自动注入的基础与角色 Skills："
+          }
+        }
+      }
+    },
+    "Built-in role skills go in this agent’s own folder. External extensions may contain instructions, tools, or executable hooks. Verify the source before installing.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "内置角色 Skill 将自动写入此 Agent 的独立目录。外部扩展可能包含指令、工具或可执行钩子；安装前请核对来源。"
+          }
+        }
+      }
+    },
+    "CLI and sign-in": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CLI 引擎与官方登录"
+          }
+        }
+      }
+    },
+    "CLI provider": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CLI 引擎"
+          }
+        }
+      }
+    },
+    "CLI tools for this agent": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "常用 CLI 工具 · 当前 Agent 独立启用"
+          }
+        }
+      }
+    },
+    "Cache": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "缓存"
+          }
+        }
+      }
+    },
+    "Call %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "调用 %@"
+          }
+        }
+      }
+    },
+    "Calls": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "调用"
+          }
+        }
+      }
+    },
+    "Calls: %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "调用 %@ 次"
+          }
+        }
+      }
+    },
+    "Can import: %lld · %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 个可导入 · %@"
+          }
+        }
+      }
+    },
+    "Cancel": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "取消"
+          }
+        }
+      }
+    },
+    "Changes (%lld)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "变更 (%lld)"
+          }
+        }
+      }
+    },
+    "Changes / Details": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "变更 / 详情"
+          }
+        }
+      }
+    },
+    "Chats and agent settings for %@ will be permanently deleted. The managed clone, worktrees, and local files will move to the Trash. The original repository, remote branches, and PRs will not change. %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%@」的聊天记录和 Agent 配置将永久删除，SFMule 管理的克隆、Worktree 和本地文件将移到废纸篓。原始仓库及远端分支与 PR 不受影响。%@"
+          }
+        }
+      }
+    },
+    "Chats, agent settings, and managed attachments for %@ will be permanently deleted. Files already in the local folder (%@) will not change. %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%@」的聊天记录、Agent 配置及 SFMule 托管附件将永久删除；你本机目录（%@）中的原有文件不会被删除或改动。%@"
+          }
+        }
+      }
+    },
+    "Check again": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重新检测"
+          }
+        }
+      }
+    },
+    "Check build": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "构建检查"
+          }
+        }
+      }
+    },
+    "Check repository": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "检查仓库"
+          }
+        }
+      }
+    },
+    "Checking out files…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在检出工作区文件…"
+          }
+        }
+      }
+    },
+    "Checking…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "检测中…"
+          }
+        }
+      }
+    },
+    "Checks SKILL.md and importable files without running repository content. Passing this check does not mean scripts are safe or the source is trusted.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "检查 SKILL.md 格式和可导入的文件，不执行仓库内容。通过检查不代表来源可信或脚本安全。"
+          }
+        }
+      }
+    },
+    "Choose a built-in role or define your own.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "优先从内置 6 大角色预设库挑选，或切换自定义填写任意角色。"
+          }
+        }
+      }
+    },
+    "Choose a completed CLI session folder to import usage for this agent only. Chats are not imported and sessions are not run.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择已结束的 CLI Session 目录，仅补录当前 Agent 的用量；不会导入聊天或运行会话。"
+          }
+        }
+      }
+    },
+    "Choose a session folder. SFMule verifies the workspace, agent, and thread and only copies the logs.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择 Session 目录。将核实工作区、Agent 和 Thread，只复制日志，不修改或运行原会话。"
+          }
+        }
+      }
+    },
+    "Choose a workspace first.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请先选择工作区"
+          }
+        }
+      }
+    },
+    "Choose local file…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选本地…"
+          }
+        }
+      }
+    },
+    "Choose local folder…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择本地目录…"
+          }
+        }
+      }
+    },
+    "Choose local repo…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选本地仓库…"
+          }
+        }
+      }
+    },
+    "Choose or enter a local folder (e.g. ~/projects/my-app)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择或输入本机项目目录（例如 ~/projects/my-app）"
+          }
+        }
+      }
+    },
+    "Clean · %lld ahead": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "工作区干净 · 领先 %lld 提交"
+          }
+        }
+      }
+    },
+    "Clear": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "清空"
+          }
+        }
+      }
+    },
+    "Clear only the selected session log? The session and other logs are not changed.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "只清空当前选择的 Session 日志？会话本身和其他日志不变。"
+          }
+        }
+      }
+    },
+    "Clear selection": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移除选择"
+          }
+        }
+      }
+    },
+    "Clear this log": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "清空当前日志"
+          }
+        }
+      }
+    },
+    "Clone and choose agents": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "克隆并进入下一步：配置 Agent"
+          }
+        }
+      }
+    },
+    "Clone failed": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "克隆失败"
+          }
+        }
+      }
+    },
+    "Cloning repository…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在克隆仓库…"
+          }
+        }
+      }
+    },
+    "Cloning…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在 Clone…"
+          }
+        }
+      }
+    },
+    "Close": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "关闭"
+          }
+        }
+      }
+    },
+    "Coming later": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下阶段启用"
+          }
+        }
+      }
+    },
+    "Commands: %lld": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "命令：%lld"
+          }
+        }
+      }
+    },
+    "Commit message (commits pending changes)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "提交信息（有改动时自动 commit）"
+          }
+        }
+      }
+    },
+    "Compares options and verifies platform constraints using primary sources.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "外部情报与平台红线侦察员：隔离网页噪音，以一手来源证据分级与对比矩阵辅助决策。"
+          }
+        }
+      }
+    },
+    "Complete": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "完成"
+          }
+        }
+      }
+    },
+    "Compressing objects…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "远端正在压缩对象…"
+          }
+        }
+      }
+    },
+    "Configuration": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "配置与指令"
+          }
+        }
+      }
+    },
+    "Configure CLI sign-in and permissions (⌘,)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "设置 CLI 登录与权限 (⌘,)"
+          }
+        }
+      }
+    },
+    "Configure the local CLI for each agent. Sign-in uses the provider’s OAuth flow; SFMule does not store credentials.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "为不同 Agent 配置各自的本机命令行工具，登录通过官方 OAuth 完成，SFMule 不保存凭据。"
+          }
+        }
+      }
+    },
+    "Confirm and finish setup": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "确认并完成配置"
+          }
+        }
+      }
+    },
+    "Confirm import": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "确认导入"
+          }
+        }
+      }
+    },
+    "Confirm install": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "确认安装"
+          }
+        }
+      }
+    },
+    "Confirm merge": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "确认合入"
+          }
+        }
+      }
+    },
+    "Connected and ready": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已连接待命"
+          }
+        }
+      }
+    },
+    "Connecting to repository…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在连接远程仓库…"
+          }
+        }
+      }
+    },
+    "Contains executables or declares tool permissions": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "包含可执行文件或声明工具权限"
+          }
+        }
+      }
+    },
+    "Contains failures": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "含失败"
+          }
+        }
+      }
+    },
+    "Copied": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已复制"
+          }
+        }
+      }
+    },
+    "Copy": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "复制"
+          }
+        }
+      }
+    },
+    "Copy absolute path": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "复制绝对路径"
+          }
+        }
+      }
+    },
+    "Copy all": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "复制全部"
+          }
+        }
+      }
+    },
+    "Copy file path": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "复制文件路径"
+          }
+        }
+      }
+    },
+    "Copy message link": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "复制消息链接"
+          }
+        }
+      }
+    },
+    "Copy source": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "复制源码"
+          }
+        }
+      }
+    },
+    "Copy thread link": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "复制话题链接"
+          }
+        }
+      }
+    },
+    "Core": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "默认核心"
+          }
+        }
+      }
+    },
+    "Could not clear the log: %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "清空失败：%@"
+          }
+        }
+      }
+    },
+    "Could not copy the attachment: %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "附件复制失败：%@"
+          }
+        }
+      }
+    },
+    "Could not copy the message link.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法复制消息链接"
+          }
+        }
+      }
+    },
+    "Could not create a thread link.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法生成话题链接"
+          }
+        }
+      }
+    },
+    "Could not create the agent.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "创建 Agent 失败"
+          }
+        }
+      }
+    },
+    "Could not delete %@: %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法删除「%@」：%@"
+          }
+        }
+      }
+    },
+    "Could not load sessions: %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Session 列表读取失败：%@"
+          }
+        }
+      }
+    },
+    "Could not load the plugin catalog: %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plugin 目录无法读取：%@"
+          }
+        }
+      }
+    },
+    "Could not locate the message. Try again.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未能定位此消息，请重试"
+          }
+        }
+      }
+    },
+    "Could not read agent usage: %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "读取 Agent 用量失败：%@"
+          }
+        }
+      }
+    },
+    "Could not read earlier logs: %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "读取历史日志失败：%@"
+          }
+        }
+      }
+    },
+    "Could not read logs: %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "日志读取失败：%@"
+          }
+        }
+      }
+    },
+    "Could not read usage details: %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "读取用量明细失败：%@"
+          }
+        }
+      }
+    },
+    "Could not start SFMule: %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "启动失败：%@"
+          }
+        }
+      }
+    },
+    "Counting objects…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在统计对象…"
+          }
+        }
+      }
+    },
+    "Create %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "创建 %@"
+          }
+        }
+      }
+    },
+    "Create agent": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "创建 Agent"
+          }
+        }
+      }
+    },
+    "Create and choose agents": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "创建并进入下一步：配置 Agent"
+          }
+        }
+      }
+    },
+    "Create and install": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "确认创建并安装"
+          }
+        }
+      }
+    },
+    "Create files": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "创建文件"
+          }
+        }
+      }
+    },
+    "Create the agent and install the selected external skills and plugins? They apply only to this agent. Check their sources and what they can run first.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "创建 Agent 并安装选中的外部 Skill/Plugin？仅此 Agent 加载；请确认已核对来源及其执行能力。"
+          }
+        }
+      }
+    },
+    "Create worktree": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "创建 Worktree"
+          }
+        }
+      }
+    },
+    "Creating worktree…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在创建 Worktree…"
+          }
+        }
+      }
+    },
+    "Creating…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "创建中…"
+          }
+        }
+      }
+    },
+    "Credits": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "积分"
+          }
+        }
+      }
+    },
+    "Current workspace": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前工作区"
+          }
+        }
+      }
+    },
+    "Custom model ID…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自定义模型 ID…"
+          }
+        }
+      }
+    },
+    "Custom role": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自定义角色"
+          }
+        }
+      }
+    },
+    "Data folder: %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "数据目录：%@"
+          }
+        }
+      }
+    },
+    "Default CLI": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "默认 CLI 引擎"
+          }
+        }
+      }
+    },
+    "Default model and setup": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "默认模型与引导"
+          }
+        }
+      }
+    },
+    "Default permission policy": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "默认执行权限策略"
+          }
+        }
+      }
+    },
+    "Defaults to the folder name": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "留空自动使用目录名称"
+          }
+        }
+      }
+    },
+    "Defaults to the repository name": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "留空自动使用仓库名称"
+          }
+        }
+      }
+    },
+    "Defines product requirements, checks platform constraints, and clarifies what is out of scope.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "产品规格合同与边界守门人：先核平台硬约束与商业取舍，写清 Non-Goals，不当传话筒。"
+          }
+        }
+      }
+    },
+    "Delete": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "删除"
+          }
+        }
+      }
+    },
+    "Delete %@ from this agent only?": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "删除 %@？仅从当前 Agent 移除。"
+          }
+        }
+      }
+    },
+    "Delete workspace": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "删除工作区"
+          }
+        }
+      }
+    },
+    "Delete workspace %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "删除工作区 %@"
+          }
+        }
+      }
+    },
+    "Delete workspace?": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "删除工作区？"
+          }
+        }
+      }
+    },
+    "Delete…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "删除…"
+          }
+        }
+      }
+    },
+    "Deleting %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在删除 %@"
+          }
+        }
+      }
+    },
+    "Deny": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "拒绝"
+          }
+        }
+      }
+    },
+    "Designs and implements complete features, verifies builds, and hands off to QA for independent review.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主力开发（常规架构+实现合体）：垂直交付真实接通、严守构建门禁并交 QA 独立验收。"
+          }
+        }
+      }
+    },
+    "Designs user flows and interface states with Apple HIG or web accessibility in mind.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按需专精（C 端 App / 重界面产品）：Apple HIG / Web WCAG 高审美任务流与六态规格。"
+          }
+        }
+      }
+    },
+    "Detecting the default branch…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "检测默认分支…"
+          }
+        }
+      }
+    },
+    "Diff": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "变更 Diff"
+          }
+        }
+      }
+    },
+    "Display name": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "显示名"
+          }
+        }
+      }
+    },
+    "Display name (optional)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "显示名（留空取默认）"
+          }
+        }
+      }
+    },
+    "Done": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "完成选择"
+          }
+        }
+      }
+    },
+    "Downloading repository data…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在下载仓库数据…"
+          }
+        }
+      }
+    },
+    "Duration": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "耗时"
+          }
+        }
+      }
+    },
+    "Each thread has a shared, read-only Markdown transcript (`threads/T-<id>.md`). Mention `@engineer` for a clear task, `@pm` or `@researcher` to explore an idea, and `@qa` to check the result.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每个话题即一条独立邮件串，全员共享只读 Markdown 原文（threads/T-<id>.md），按需阅读、零传话损耗。明确任务直接 `@engineer`，模糊方向 `@pm` / `@researcher`，改完交 `@qa` 独立真跑验收。"
+          }
+        }
+      }
+    },
+    "Edit %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "编辑 %@"
+          }
+        }
+      }
+    },
+    "Edit files": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "编辑文件"
+          }
+        }
+      }
+    },
+    "Edits: %lld": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "修改：%lld"
+          }
+        }
+      }
+    },
+    "Enabled": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "启用"
+          }
+        }
+      }
+    },
+    "Engineer": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "工程师"
+          }
+        }
+      }
+    },
+    "Enter a custom model ID": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "输入自定义模型 ID"
+          }
+        }
+      }
+    },
+    "Enter a custom model ID (e.g. gemini-4-neon)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "输入自定义模型 ID（如 gemini-4-neon）"
+          }
+        }
+      }
+    },
+    "Enter a role name if you are not using a preset.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不选预设时，请先填写角色名称"
+          }
+        }
+      }
+    },
+    "Enter to send · Shift+Enter for a new line": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter 发送 · Shift+Enter 换行"
+          }
+        }
+      }
+    },
+    "Error: %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "出错：%@"
+          }
+        }
+      }
+    },
+    "Errors": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "错误"
+          }
+        }
+      }
+    },
+    "Extensions for @%@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "@%@ 的扩展"
+          }
+        }
+      }
+    },
+    "Failed": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "失败"
+          }
+        }
+      }
+    },
+    "Files: %lld": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 个文件"
+          }
+        }
+      }
+    },
+    "Final reply": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最终回复"
+          }
+        }
+      }
+    },
+    "Find files": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查找文件"
+          }
+        }
+      }
+    },
+    "Find files matching %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查找匹配 %@ 的文件"
+          }
+        }
+      }
+    },
+    "Finishing setup…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在初始化…"
+          }
+        }
+      }
+    },
+    "Folder": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "目录"
+          }
+        }
+      }
+    },
+    "Found a Claude Code sign-in. Support is coming later.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已检测到 Claude Code 登录态（后续版本启用适配器）"
+          }
+        }
+      }
+    },
+    "Found local Copilot CLI configuration (~/.copilot).": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已检测到 Copilot CLI 本地配置（~/.copilot）"
+          }
+        }
+      }
+    },
+    "Found local GitHub CLI credentials.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已检测到本机 GitHub 登录凭据"
+          }
+        }
+      }
+    },
+    "Found ~/.claude. Support is coming later.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "检测到 ~/.claude 配置目录（适配器将在第二阶段启用）"
+          }
+        }
+      }
+    },
+    "From GitHub repository…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "从 GitHub 仓库…"
+          }
+        }
+      }
+    },
+    "Gemini 4 Argon (lightweight · planning and summaries)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gemini 4 Argon（轻量省成本 · 适合协调/PM/汇总）"
+          }
+        }
+      }
+    },
+    "Gemini 4 Carbon (cost-efficient)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gemini 4 Carbon（高性价比）"
+          }
+        }
+      }
+    },
+    "Gemini 4 Hydrogen (balanced reasoning)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gemini 4 Hydrogen（均衡推理）"
+          }
+        }
+      }
+    },
+    "Gemini 4 Neon (default · reasoning and architecture)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gemini 4 Neon（默认 · 强推理/架构编码）"
+          }
+        }
+      }
+    },
+    "Git repository (clone + worktrees)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Git 仓库（Clone + Worktree）"
+          }
+        }
+      }
+    },
+    "Git repository address (required)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Git 仓库地址（必填）"
+          }
+        }
+      }
+    },
+    "HTTPS URL for SKILL.md or a local skill file or folder": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HTTPS SKILL.md 地址或本地 Skill 文件/目录"
+          }
+        }
+      }
+    },
+    "HTTPS, SSH, or local Git repository path": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "https://github.com/owner/repo.git 或 git@github.com:owner/repo.git 或本地路径"
+          }
+        }
+      }
+    },
+    "Hide PR form": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "收起 PR"
+          }
+        }
+      }
+    },
+    "Hide inspector": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "收起右侧检查器"
+          }
+        }
+      }
+    },
+    "Hide output": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "收起输出"
+          }
+        }
+      }
+    },
+    "Hit rate: %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "命中率 %@"
+          }
+        }
+      }
+    },
+    "Import CLI usage…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "补录 CLI 用量…"
+          }
+        }
+      }
+    },
+    "Import an external skill? Verify the source and instructions in SKILL.md first. It applies only to this agent.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "导入外部 Skill？请先核对来源与 SKILL.md 中的指令。仅此 Agent 加载。"
+          }
+        }
+      }
+    },
+    "Import skill": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "导入 Skill"
+          }
+        }
+      }
+    },
+    "Import skills from a GitHub repository": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "从 GitHub 仓库导入 Skill"
+          }
+        }
+      }
+    },
+    "In %@ / Out %@ · Credits %@ · Calls %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In %@ / Out %@ · Credits %@（%@ 次）"
+          }
+        }
+      }
+    },
+    "Input": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "入参"
+          }
+        }
+      }
+    },
+    "Install": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "安装"
+          }
+        }
+      }
+    },
+    "Install `%@` on this Mac first.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未检测到 `%@`，请先在本机安装。"
+          }
+        }
+      }
+    },
+    "Install selected": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "安装所选"
+          }
+        }
+      }
+    },
+    "Install the plugin from %@ named %@? It applies only to this agent and may contain tools and hooks.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "安装来自 %@ 的 %@？仅此 Agent 加载；插件可能包含工具和钩子。"
+          }
+        }
+      }
+    },
+    "Install the selected external skills?": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "安装选中的外部 Skill？"
+          }
+        }
+      }
+    },
+    "Install the selected plugins and import external skills? They apply only to the corresponding agent and may contain tools or executable hooks. Verify the sources first.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "从官方目录安装所选 Plugin 并导入外部 Skill？扩展仅供对应 Agent 使用，可能包含工具或可执行钩子。请先核对来源。"
+          }
+        }
+      }
+    },
+    "Install with: brew install --cask copilot-cli": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "安装命令：brew install --cask copilot-cli"
+          }
+        }
+      }
+    },
+    "Installed": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已安装"
+          }
+        }
+      }
+    },
+    "Instructions / Extensions": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "指令 / 扩展"
+          }
+        }
+      }
+    },
+    "Interrupted": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "运行已中断"
+          }
+        }
+      }
+    },
+    "Interrupted · Completion unverified": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已中断／未核实成功"
+          }
+        }
+      }
+    },
+    "Last reply: %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最后回复 %@"
+          }
+        }
+      }
+    },
+    "Legacy logs do not identify their sessions and are kept separate.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "旧版日志未记录 Session 归属，单独保留，不与新 Session 混合。"
+          }
+        }
+      }
+    },
+    "Legacy shared log": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "旧版混合日志"
+          }
+        }
+      }
+    },
+    "Live activity": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "实时活动"
+          }
+        }
+      }
+    },
+    "Load earlier log entries (offset %llu B)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "载入更早日志（偏移 %llu B）"
+          }
+        }
+      }
+    },
+    "Load earlier messages": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "载入更早的消息"
+          }
+        }
+      }
+    },
+    "Load earlier raw entries": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按字节偏移载入更早 Raw"
+          }
+        }
+      }
+    },
+    "Load earlier replies": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "载入更早的回复"
+          }
+        }
+      }
+    },
+    "Load more threads": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "载入更多话题"
+          }
+        }
+      }
+    },
+    "Loading diff…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在加载 Diff…"
+          }
+        }
+      }
+    },
+    "Loading earlier log entries…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在按字节偏移读取更早日志…"
+          }
+        }
+      }
+    },
+    "Loading…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "加载中…"
+          }
+        }
+      }
+    },
+    "Local MCP service: 127.0.0.1:%u/mcp": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本机 HTTP MCP 服务已运行：127.0.0.1:%u/mcp"
+          }
+        }
+      }
+    },
+    "Local folder": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本地目录"
+          }
+        }
+      }
+    },
+    "Local folder (no worktrees)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本地目录（单目录无 Worktree）"
+          }
+        }
+      }
+    },
+    "Local folder · No worktree": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本地目录 · 无 Worktree"
+          }
+        }
+      }
+    },
+    "Local log size and visible turn and entry counts": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本地日志大小、当前窗口中的回合和条目数量"
+          }
+        }
+      }
+    },
+    "Local project folder (required)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本地项目目录（必填）"
+          }
+        }
+      }
+    },
+    "Local service and data folder": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本机服务与数据目录"
+          }
+        }
+      }
+    },
+    "Local workspace": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本地工作区"
+          }
+        }
+      }
+    },
+    "Local workspace owner": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本地工作区主人"
+          }
+        }
+      }
+    },
+    "Log view": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "日志视图"
+          }
+        }
+      }
+    },
+    "Logs": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "日志"
+          }
+        }
+      }
+    },
+    "Look up team members and channels": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查询团队成员和频道"
+          }
+        }
+      }
+    },
+    "MAI Code 2 (coding)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MAI Code 2（代码专项）"
+          }
+        }
+      }
+    },
+    "MAI Code 2 Flash (fast · simple tasks)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MAI Code 2 Flash（极速轻量 · 适合简单任务）"
+          }
+        }
+      }
+    },
+    "MCP bridge: http://127.0.0.1:%u/mcp": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MCP 写入桥接：http://127.0.0.1:%u/mcp"
+          }
+        }
+      }
+    },
+    "MCP servers for this agent": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MCP 服务 · 当前 Agent 独立启用"
+          }
+        }
+      }
+    },
+    "Manage workspaces": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "工作区管理"
+          }
+        }
+      }
+    },
+    "Maps system boundaries and coordinates parallel work across modules.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按需专精（大型多模块并发）：Mermaid 架构图、零冲突边界与 WIP≤4 并行总控。"
+          }
+        }
+      }
+    },
+    "Mark all read": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全已读"
+          }
+        }
+      }
+    },
+    "Mark all threads and mentions as read": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "将全部话题与 @我 标记为已读"
+          }
+        }
+      }
+    },
+    "Mark as read": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "标记为已读"
+          }
+        }
+      }
+    },
+    "Mark as unread": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "标记为未读"
+          }
+        }
+      }
+    },
+    "Members": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "成员"
+          }
+        }
+      }
+    },
+    "Members: %lld": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 位成员"
+          }
+        }
+      }
+    },
+    "Mention suggestions": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "提及成员"
+          }
+        }
+      }
+    },
+    "Mentions": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "@我"
+          }
+        }
+      }
+    },
+    "Mermaid diagram": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mermaid 架构图"
+          }
+        }
+      }
+    },
+    "Model": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "模型"
+          }
+        }
+      }
+    },
+    "Model calls imported: %lld.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已补录 %lld 次模型调用。"
+          }
+        }
+      }
+    },
+    "My display name": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "我的显示名"
+          }
+        }
+      }
+    },
+    "New entries: %lld · Jump to latest": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 条新日志 · 回到最新"
+          }
+        }
+      }
+    },
+    "New thread": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新话题"
+          }
+        }
+      }
+    },
+    "New turn": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新回合"
+          }
+        }
+      }
+    },
+    "New workspaces and agents use this default model. You can change the model for any agent later.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这里选好的模型会作为后续新建工作区和 Agent 的默认模型，每个 Agent 也可以随时单独改配。"
+          }
+        }
+      }
+    },
+    "New workspace…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新建工作区…"
+          }
+        }
+      }
+    },
+    "Next": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下一步"
+          }
+        }
+      }
+    },
+    "Next: Choose a model": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下一步：选择模型"
+          }
+        }
+      }
+    },
+    "Next: Create workspace": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下一步：创建工作区"
+          }
+        }
+      }
+    },
+    "No CLI session": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未建立 CLI 会话"
+          }
+        }
+      }
+    },
+    "No activity yet. Mention this agent in a thread to see its steps, file edits, commands, results, and final replies here.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂无操作轨迹。在频道 @ 该 Agent 后，这里会像 GitHub Copilot App 一样逐回合展示它的思考、文件读写、命令执行、入参/结果与最终回复。"
+          }
+        }
+      }
+    },
+    "No agent activity in this thread yet.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本 Thread 尚无 Agent 运行记录"
+          }
+        }
+      }
+    },
+    "No agents in this workspace": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前工作区还没有 Agent"
+          }
+        }
+      }
+    },
+    "No credentials found. Use Sign in with CLI to run copilot login.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "尚未检测到登录凭据，请点击「启动官方登录」运行 copilot login"
+          }
+        }
+      }
+    },
+    "No matching log entries. Log file: %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂无匹配的运行日志（落盘位置：%@）"
+          }
+        }
+      }
+    },
+    "No mentions in this workspace yet": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前工作区还没有 @提到你的消息"
+          }
+        }
+      }
+    },
+    "No model usage reported yet. Using a tool does not mean the CLI reported usage. You can import older sessions separately.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "尚未收到模型用量。使用工具不代表 CLI 已上报用量。旧会话可单独补录。"
+          }
+        }
+      }
+    },
+    "No sessions yet": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "尚无 Session"
+          }
+        }
+      }
+    },
+    "No skills passed the format check at this commit.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此提交没有通过格式检查的 Skill。"
+          }
+        }
+      }
+    },
+    "No text diff. This may be an empty file, a permission change, or a binary file.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无文本行差异（可能为空文件、权限变更或二进制文件）。"
+          }
+        }
+      }
+    },
+    "No threads match this filter.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前筛选下暂无话题"
+          }
+        }
+      }
+    },
+    "No threads yet. Use the compose button to start one.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂无话题，点击右上角图标开启新话题"
+          }
+        }
+      }
+    },
+    "No uncommitted or branch changes in this workspace": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前工作区暂无未提交或分支改动"
+          }
+        }
+      }
+    },
+    "No usage reported yet": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "尚无已上报用量"
+          }
+        }
+      }
+    },
+    "No usage reported yet. Select an agent for its activity and details.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "尚无已上报用量 · 点击任意 Agent 查看操作时间线与明细"
+          }
+        }
+      }
+    },
+    "No workspaces yet. Run setup to create one.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "还没有工作区。可在引导中创建。"
+          }
+        }
+      }
+    },
+    "No worktree for this thread yet": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "尚无关联 Worktree"
+          }
+        }
+      }
+    },
+    "Not signed in. Use the button below to run claude auth login in Terminal.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未登录，可点击下方按钮在终端完成 claude auth login"
+          }
+        }
+      }
+    },
+    "Not started": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未启动"
+          }
+        }
+      }
+    },
+    "Only selected MCP servers are enabled; the SFMule bridge is always available. Saved changes apply on the next turn.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仅启用选中的外部/内置 MCP；SFMule 群聊桥接始终可用。切换后保存配置，下个回合生效。"
+          }
+        }
+      }
+    },
+    "Only this agent loads the skills. Verify the source and contents first; the agent may later run scripts according to its permissions.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仅当前 Agent 加载。请先核对来源和内容；Agent 之后可能依据其权限运行 Skill 中的脚本。"
+          }
+        }
+      }
+    },
+    "Open CLI sign-in": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "启动官方登录"
+          }
+        }
+      }
+    },
+    "Open in Finder": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 Finder 打开"
+          }
+        }
+      }
+    },
+    "Open thread": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开话题"
+          }
+        }
+      }
+    },
+    "Open workspace (%lld selected)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "完成并进入聊天（已选 %lld 个 Agent）"
+          }
+        }
+      }
+    },
+    "Optional": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按需可选"
+          }
+        }
+      }
+    },
+    "Other tools: %lld": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "其他工具：%lld"
+          }
+        }
+      }
+    },
+    "Output": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "输出"
+          }
+        }
+      }
+    },
+    "PR title": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PR 标题"
+          }
+        }
+      }
+    },
+    "Permission policy": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "权限策略"
+          }
+        }
+      }
+    },
+    "Preferred model": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "优先模型"
+          }
+        }
+      }
+    },
+    "Preparing repository clone…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "准备克隆仓库…"
+          }
+        }
+      }
+    },
+    "Preparing to clone…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在准备克隆…"
+          }
+        }
+      }
+    },
+    "Preset role": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "角色库预设"
+          }
+        }
+      }
+    },
+    "Product Manager": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "产品经理"
+          }
+        }
+      }
+    },
+    "Publishing PR…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "推送并建 PR…"
+          }
+        }
+      }
+    },
+    "Push branch and create PR": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "推送分支并创建 PR"
+          }
+        }
+      }
+    },
+    "QA Engineer": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "质量工程师"
+          }
+        }
+      }
+    },
+    "Quote": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "引用"
+          }
+        }
+      }
+    },
+    "Quote reply": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "引用回复"
+          }
+        }
+      }
+    },
+    "Quoting #%lld: %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "引用 #%lld：%@"
+          }
+        }
+      }
+    },
+    "Raw log": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "原始日志"
+          }
+        }
+      }
+    },
+    "Read": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已读"
+          }
+        }
+      }
+    },
+    "Read files": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "读取文件"
+          }
+        }
+      }
+    },
+    "Read thread #%@ history": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "读取话题 #%@ 的历史"
+          }
+        }
+      }
+    },
+    "Read workspace context": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "读取工作区上下文"
+          }
+        }
+      }
+    },
+    "Reads: %lld": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "读取：%lld"
+          }
+        }
+      }
+    },
+    "Reasoning: %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "思考：%@"
+          }
+        }
+      }
+    },
+    "Recorded: %@ tokens · %@ credits": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已记录：%@ tokens · %@ credits"
+          }
+        }
+      }
+    },
+    "Refresh": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "刷新"
+          }
+        }
+      }
+    },
+    "Refresh changes and activity": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "刷新变更与运行状态"
+          }
+        }
+      }
+    },
+    "Refresh list": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "刷新列表"
+          }
+        }
+      }
+    },
+    "Rejected: %lld": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 个未通过"
+          }
+        }
+      }
+    },
+    "Replies: %lld": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 条回复"
+          }
+        }
+      }
+    },
+    "Reply in thread": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在话题中回复"
+          }
+        }
+      }
+    },
+    "Reply or @mention an agent": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "回复或 @ 一位 Agent"
+          }
+        }
+      }
+    },
+    "Reply to thread #%@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "回复话题 #%@"
+          }
+        }
+      }
+    },
+    "Researcher": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "调研顾问"
+          }
+        }
+      }
+    },
+    "Resolving deltas…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在解压校验变更…"
+          }
+        }
+      }
+    },
+    "Restore CLI history…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "恢复 CLI 历史…"
+          }
+        }
+      }
+    },
+    "Restore failed: %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "恢复失败：%@"
+          }
+        }
+      }
+    },
+    "Restored from history": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "历史恢复"
+          }
+        }
+      }
+    },
+    "Retry": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重试"
+          }
+        }
+      }
+    },
+    "Reveal the shared, read-only thread Markdown in Finder (T-%lld.md)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 Finder 中查看共享线程只读 Markdown 文件 (T-%lld.md)"
+          }
+        }
+      }
+    },
+    "Reveal thread Markdown in Finder (T-%lld.md)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 Finder 中打开原文 (T-%lld.md)"
+          }
+        }
+      }
+    },
+    "Reviewer": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "代码审计官"
+          }
+        }
+      }
+    },
+    "Reviews changes without editing them, looking for logic, concurrency, and security defects.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按需专精（只读 Diff 逻辑与安全盲审）：专抓状态回弹、并发竞态、调试代码泄漏与边界漏洞。"
+          }
+        }
+      }
+    },
+    "Reviews the diff, runs the app, and checks logs and screenshots before signing off.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "独立验收与 Diff 逻辑盲审官：真跑应用+日志抓取+截屏审视，无真实证据不发 SIGN-OFF。"
+          }
+        }
+      }
+    },
+    "Role instructions": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "角色指令"
+          }
+        }
+      }
+    },
+    "Role name (required, e.g. DevOps or Security Reviewer)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "角色名称（必填，例如 DevOps / Security Reviewer）"
+          }
+        }
+      }
+    },
+    "Run command: %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "运行命令：%@"
+          }
+        }
+      }
+    },
+    "Run commands": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "运行命令"
+          }
+        }
+      }
+    },
+    "Run setup again": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重新运行 Onboarding"
+          }
+        }
+      }
+    },
+    "Run setup again to check the CLI, choose a model, and create a workspace. Existing workspaces are kept.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "随时从第 1 步重新检查命令行、选择优先模型并初始化工作区（保留已有工作区）。"
+          }
+        }
+      }
+    },
+    "Running": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "运行中"
+          }
+        }
+      }
+    },
+    "Running · Steps: %lld": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "执行中 · 已完成 %lld 步"
+          }
+        }
+      }
+    },
+    "SFMule clones the repository into a managed folder. Each new thread gets its own Git worktree and branch, with support for creating and merging pull requests.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SFMule 会把仓库克隆到托管目录。每条新话题都有独立的 Git Worktree 和分支，可创建和合并 PR。"
+          }
+        }
+      }
+    },
+    "SFMule logs": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SFMule 运行日志"
+          }
+        }
+      }
+    },
+    "SFMule mascot": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SFMule 吉祥物"
+          }
+        }
+      }
+    },
+    "SFMule stores chats, agent settings, and attachments in %@/<id>/. Deleting this workspace does not move or delete your local folder.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "安全说明：SFMule 仅在 %@/<id>/ 保存聊天、Agent 配置与附件；删除工作区不会删除或移动你的本机目录。"
+          }
+        }
+      }
+    },
+    "SFMule uses your local CLI, such as Copilot CLI. It does not bundle Node.js. Sign in through the CLI to get started.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SFMule 直接托管你本机的 CLI 工具（如 Copilot CLI），无需内置 Node.js。未登录时请先完成官方登录。"
+          }
+        }
+      }
+    },
+    "Save": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存"
+          }
+        }
+      }
+    },
+    "Save configuration": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存配置"
+          }
+        }
+      }
+    },
+    "Scanning changes…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "扫描改动…"
+          }
+        }
+      }
+    },
+    "Search": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "搜索"
+          }
+        }
+      }
+    },
+    "Search code for %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "搜索代码：%@"
+          }
+        }
+      }
+    },
+    "Search content": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "搜索内容"
+          }
+        }
+      }
+    },
+    "Search official awesome-copilot plugins": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "搜索官方 awesome-copilot Plugin"
+          }
+        }
+      }
+    },
+    "Search threads, replies, or #ID": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "搜索主题、回复或 #编号"
+          }
+        }
+      }
+    },
+    "Searches: %lld": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "检索：%lld"
+          }
+        }
+      }
+    },
+    "Select": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择"
+          }
+        }
+      }
+    },
+    "Select the agents to start with. They use %@ unless you pick another model. You can add or remove agents later.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "勾选要立即加入群聊的角色（默认使用你刚才选好的 %@，也可为单个角色另选模型；进入聊天后随时可增删）。"
+          }
+        }
+      }
+    },
+    "Selected: %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已选 %@"
+          }
+        }
+      }
+    },
+    "Send message": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "发送消息"
+          }
+        }
+      }
+    },
+    "Session": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "会话"
+          }
+        }
+      }
+    },
+    "Session: %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Session：%@"
+          }
+        }
+      }
+    },
+    "Setting up the workspace…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在初始化工作区…"
+          }
+        }
+      }
+    },
+    "Settings": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "设置"
+          }
+        }
+      }
+    },
+    "Shared read-only transcripts: threads/T-<id>.md in each workspace": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "线程共享原文：每个工作区下的 threads/T-<id>.md（只读投影）"
+          }
+        }
+      }
+    },
+    "Show details": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "右侧详情"
+          }
+        }
+      }
+    },
+    "Show in Finder": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 Finder 中显示"
+          }
+        }
+      }
+    },
+    "Sign in again": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重新登录"
+          }
+        }
+      }
+    },
+    "Sign in with CLI": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "引导官方登录"
+          }
+        }
+      }
+    },
+    "Skills and plugins for this agent": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skill 与 Plugin · 当前 Agent 独立安装"
+          }
+        }
+      }
+    },
+    "Skip for now": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂时跳过继续"
+          }
+        }
+      }
+    },
+    "Squash and merge PR #%lld after QA sign-off? This updates the remote default branch.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "确认在 QA SIGN-OFF 后 Squash 合入 PR #%lld？将更新远端主分支。"
+          }
+        }
+      }
+    },
+    "Start a new discussion": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "发起新的协作邮件串（Thread）"
+          }
+        }
+      }
+    },
+    "Start a thread": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开启新话题"
+          }
+        }
+      }
+    },
+    "Start a thread and mention an agent such as @pm, @architect, or @engineer.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "发一条消息开启话题，随时 @pm / @architect / @engineer 协同干活。"
+          }
+        }
+      }
+    },
+    "Start a thread in #%@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 #%@ 开启话题"
+          }
+        }
+      }
+    },
+    "Start a thread with a title, a task, and an @mention": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "输入标题和任务，再 @ 一位 Agent"
+          }
+        }
+      }
+    },
+    "Starting SFMule…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在启动 SFMule…"
+          }
+        }
+      }
+    },
+    "Starting the local MCP service": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本机 MCP 服务启动中"
+          }
+        }
+      }
+    },
+    "Step 1: Check your CLI and sign-in": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "第一步：检测本机命令行与登录状态"
+          }
+        }
+      }
+    },
+    "Step 2: Choose a CLI and model": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "第二步：选择优先使用的 CLI 引擎与默认模型"
+          }
+        }
+      }
+    },
+    "Step 3: Create a workspace": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "第三步：创建工作区"
+          }
+        }
+      }
+    },
+    "Step 4: Add agents to %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "第四步：为「%@」配置首批 Agent"
+          }
+        }
+      }
+    },
+    "Steps: %lld · Tool calls: %lld": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已完成 %lld 步 · %lld 项工具调用"
+          }
+        }
+      }
+    },
+    "Stop turn": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "停止回合"
+          }
+        }
+      }
+    },
+    "Stopped": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已停止"
+          }
+        }
+      }
+    },
+    "Stopped manually": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已手动停止"
+          }
+        }
+      }
+    },
+    "Switch or create a workspace": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "切换或新建 Workspace"
+          }
+        }
+      }
+    },
+    "System instructions": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "系统指令"
+          }
+        }
+      }
+    },
+    "System instructions (leave blank to use the role defaults)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自定义系统指令（留空自动使用该角色的完整协作 SOP）"
+          }
+        }
+      }
+    },
+    "The @username must start with an English letter and contain only letters, numbers, underscores, and hyphens.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "@username 须以英文字母开头，仅限字母、数字、_ 和 -"
+          }
+        }
+      }
+    },
+    "The CLI history references a thread outside this workspace.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CLI 历史引用的 Thread 不属于当前工作区"
+          }
+        }
+      }
+    },
+    "The agent or workspace changed. Reopen configuration.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前 Agent 或工作区已改变，请重新打开配置"
+          }
+        }
+      }
+    },
+    "The agent was created, but an extension could not be installed: %@. Retry from the agent details.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agent 已创建，但扩展安装失败：%@。请在 Agent 详情页重试。"
+          }
+        }
+      }
+    },
+    "The model cannot see disabled tools. Enabled tools still require approval in Ask mode.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "关闭后模型不再看到该工具；已开启的工具仍受安全确认模式逐项审批。"
+          }
+        }
+      }
+    },
+    "The plugin %@ is no longer in the official catalog.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "所选插件 %@ 已不在官方目录中"
+          }
+        }
+      }
+    },
+    "The plugin %@ is not in the official catalog.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "所选插件 %@ 不在官方目录中"
+          }
+        }
+      }
+    },
+    "The thread link is invalid or its workspace does not exist.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "话题链接无效或工作区不存在"
+          }
+        }
+      }
+    },
+    "The workspace does not exist or is being configured. Try again later.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "工作区不存在或有其他配置操作，请稍后再试"
+          }
+        }
+      }
+    },
+    "The workspace is not ready yet.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "工作区尚未就绪"
+          }
+        }
+      }
+    },
+    "These fields are optional. Leave them blank to use the default display name, @username, and instructions for %@.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全部为选填——留空将自动沿用所选角色（%@）的默认显示名、唯一 @username 与系统指令。"
+          }
+        }
+      }
+    },
+    "This folder is not a Git repository": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "目录未初始化 Git"
+          }
+        }
+      }
+    },
+    "This message was deleted or does not belong to this thread.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此消息已删除或不属于该话题"
+          }
+        }
+      }
+    },
+    "This session has no per-call usage to import.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这个 Session 没有可补录的逐次调用用量。"
+          }
+        }
+      }
+    },
+    "This session’s reported usage is already recorded.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这个 Session 的已上报用量已记录。"
+          }
+        }
+      }
+    },
+    "This thread was deleted or does not belong to this workspace.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此话题已删除或不属于该工作区"
+          }
+        }
+      }
+    },
+    "This workspace has no local folder or Git repository.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前工作区未绑定本地目录或仓库"
+          }
+        }
+      }
+    },
+    "Thread": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "所属话题"
+          }
+        }
+      }
+    },
+    "Thread #%lld": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "话题 #%lld"
+          }
+        }
+      }
+    },
+    "Thread #%lld · New turn": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "话题 #%lld · 新回合"
+          }
+        }
+      }
+    },
+    "Thread .md": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "原文 .md"
+          }
+        }
+      }
+    },
+    "Threads": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "话题"
+          }
+        }
+      }
+    },
+    "Time": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "时间"
+          }
+        }
+      }
+    },
+    "Timeline": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "时间线"
+          }
+        }
+      }
+    },
+    "Toggle the changes and activity inspector": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "展开或收起右侧代码变更与运行详情检查器"
+          }
+        }
+      }
+    },
+    "Trigger message": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "触发消息"
+          }
+        }
+      }
+    },
+    "Turn complete": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "回合完成"
+          }
+        }
+      }
+    },
+    "UX Designer": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "UX 设计师"
+          }
+        }
+      }
+    },
+    "Uncommitted changes: %lld · %lld ahead": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 处未提交改动 · 领先 %lld 提交"
+          }
+        }
+      }
+    },
+    "Uninstall": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "卸载"
+          }
+        }
+      }
+    },
+    "Uninstall %@ from this agent only?": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "卸载 %@？仅从当前 Agent 移除。"
+          }
+        }
+      }
+    },
+    "Unknown member": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未知成员"
+          }
+        }
+      }
+    },
+    "Unread": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未读"
+          }
+        }
+      }
+    },
+    "Unread: %lld": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 条未读"
+          }
+        }
+      }
+    },
+    "Untitled thread": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "（无标题话题）"
+          }
+        }
+      }
+    },
+    "Usage": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用量与投入"
+          }
+        }
+      }
+    },
+    "Usage import failed: %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "补录失败：%@"
+          }
+        }
+      }
+    },
+    "Use selection": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选中并返回"
+          }
+        }
+      }
+    },
+    "Use skills": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "调用 Skill"
+          }
+        }
+      }
+    },
+    "View %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看 %@"
+          }
+        }
+      }
+    },
+    "View SFMule logs (logs/app.jsonl)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看 SFMule App 运行日志 (logs/app.jsonl)"
+          }
+        }
+      }
+    },
+    "View commit": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看此提交"
+          }
+        }
+      }
+    },
+    "View file": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看文件"
+          }
+        }
+      }
+    },
+    "Wait for the current workspace operation to finish.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请等待当前工作区操作完成"
+          }
+        }
+      }
+    },
+    "Warnings (%lld)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自动红旗提示（%lld）"
+          }
+        }
+      }
+    },
+    "Welcome to SFMule": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "欢迎使用 SFMule"
+          }
+        }
+      }
+    },
+    "Work directly in one local folder. SFMule does not clone it, create worktrees or pull requests, or commit and push automatically. All threads share the folder.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在选中的本地目录直接协作。不克隆仓库、不创建 Worktree 或 PR，也不会自动提交或推送。所有话题共用该目录。"
+          }
+        }
+      }
+    },
+    "Working on thread #%@…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在处理话题 #%@…"
+          }
+        }
+      }
+    },
+    "Working…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "处理中…"
+          }
+        }
+      }
+    },
+    "Workspace %@ is ready (branch: %@)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "工作区 %@ 已就绪（分支：%@）"
+          }
+        }
+      }
+    },
+    "Workspace layout: %@/<id>/{repo, worktrees, agents, artifacts}": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "目录结构：%@/<id>/{repo, worktrees, agents, artifacts}"
+          }
+        }
+      }
+    },
+    "Workspace mode": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "工作区模式"
+          }
+        }
+      }
+    },
+    "Workspace name (optional)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "工作区名称（选填）"
+          }
+        }
+      }
+    },
+    "Workspace or agent not found": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前工作区或 Agent 不存在"
+          }
+        }
+      }
+    },
+    "Worktree failed: %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Worktree 失败：%@"
+          }
+        }
+      }
+    },
+    "You": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你"
+          }
+        }
+      }
+    },
+    "Your mentions": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "@ 提到我的"
+          }
+        }
+      }
+    },
+    "no CLI session ID yet": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "尚未取得 CLI 会话 ID"
+          }
+        }
+      }
+    },
+    "this workspace": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此工作区"
+          }
+        }
+      }
+    },
+    "· %@ credits": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "· %@ 个积分"
+          }
+        }
+      }
+    },
+    "· %@ tokens": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "· %@ 个 Token"
+          }
+        }
+      }
+    },
+    "— means not reported; ≥ includes only known usage. AI Credits and Premium Requests are different measures.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "— 表示未上报，≥ 表示仅含已知用量。AI Credits 不等于 Premium Requests。"
+          }
+        }
+      }
+    },
+    "↑↓ Select   Tab / Enter Insert   Esc Close": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "↑↓ 选择   Tab / Enter 补齐   Esc 关闭"
+          }
+        }
+      }
+    },
+    "✕ Failed": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "✕ 失败"
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

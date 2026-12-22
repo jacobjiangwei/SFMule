@@ -38,7 +38,7 @@ struct TimelineView: View {
                         )
                         .id(root.id)
                         HStack {
-                            Text("\(root.replyCount) 条回复").font(InterfaceTypography.secondary).foregroundStyle(.secondary)
+                            Text("Replies: \(root.replyCount)").font(InterfaceTypography.secondary).foregroundStyle(.secondary)
                             VStack { Divider().overlay(Color.white.opacity(0.1)) }
                         }
                         .padding(.horizontal, 16).padding(.vertical, 6)
@@ -46,7 +46,7 @@ struct TimelineView: View {
                     if hasMore {
                         HStack {
                             Spacer()
-                            Button("载入更早的\(inThread ? "回复" : "消息")") {
+                            Button(inThread ? "Load earlier replies" : "Load earlier messages") {
                                 Task { await onLoadOlder() }
                             }
                             .buttonStyle(.bordered).controlSize(.small)
@@ -58,7 +58,7 @@ struct TimelineView: View {
                         VStack(spacing: 8) {
                             Image(systemName: "bubble.left.and.bubble.right")
                                 .font(.system(size: 32)).foregroundStyle(.secondary)
-                            Text("发一条消息开启话题，随时 @pm / @architect / @engineer 协同干活。")
+                            Text("Start a thread and mention an agent such as @pm, @architect, or @engineer.")
                                 .font(.callout).foregroundStyle(.secondary)
                         }
                         .frame(maxWidth: .infinity).padding(.top, 80)
@@ -127,7 +127,7 @@ struct MessageRowView: View {
             }
             VStack(alignment: .leading, spacing: 5) {
                 HStack(spacing: 6) {
-                    Text(author?.displayName ?? "未知成员").font(InterfaceTypography.primary.weight(.semibold))
+                    Text(author?.displayName ?? String(localized: "Unknown member")).font(InterfaceTypography.primary.weight(.semibold))
                     if let author, author.kind == .agent {
                         Text(author.role.isEmpty ? "APP" : "APP · \(author.role)")
                             .font(InterfaceTypography.metadata.weight(.medium))
@@ -168,11 +168,11 @@ struct MessageRowView: View {
                                 }
                                 .buttonStyle(.plain)
                                 .contextMenu {
-                                    Button("复制消息链接") { onCopyLink(message) }
-                                    Button("在 Finder 中显示") {
+                                    Button("Copy message link") { onCopyLink(message) }
+                                    Button("Show in Finder") {
                                         NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: att.localPath)])
                                     }
-                                    Button("复制文件路径") {
+                                    Button("Copy file path") {
                                         NSPasteboard.general.clearContents()
                                         NSPasteboard.general.setString(att.localPath, forType: .string)
                                     }
@@ -199,9 +199,9 @@ struct MessageRowView: View {
                     Button { interaction.handleControl { onReply(message) } } label: {
                         HStack(spacing: 6) {
                             Image(systemName: "text.bubble.fill").font(.caption)
-                            Text("\(message.replyCount) 条回复").font(InterfaceTypography.secondary.weight(.semibold))
+                            Text("Replies: \(message.replyCount)").font(InterfaceTypography.secondary.weight(.semibold))
                             if let preview = message.threadPreview {
-                                Text("最后回复 \(preview.lastReplyAt.formatted(date: .omitted, time: .shortened))")
+                                Text("Last reply: \(preview.lastReplyAt.formatted(date: .omitted, time: .shortened))")
                                     .font(InterfaceTypography.metadata).foregroundStyle(.secondary)
                             }
                             Image(systemName: "chevron.right").font(.caption2).foregroundStyle(.secondary)
@@ -223,7 +223,7 @@ struct MessageRowView: View {
                  including: inThread || isActive ? .subviews : .all)
         .accessibilityActions {
             if !inThread && !isActive {
-                Button("打开话题") { onReply(message) }
+                Button("Open thread") { onReply(message) }
             }
         }
         .background {
@@ -238,9 +238,9 @@ struct MessageRowView: View {
                 HStack(spacing: 4) {
                     Button { interaction.handleControl { onCopyLink(message) } } label: {
                         Image(systemName: "link").font(.caption).padding(5)
-                    }.help("复制消息链接").accessibilityLabel("复制消息链接")
+                    }.help("Copy message link").accessibilityLabel("Copy message link")
                     Button { interaction.handleControl { onReply(message) } } label: {
-                        Label(inThread ? "引用" : "在话题中回复", systemImage: inThread ? "quote.bubble" : "text.bubble")
+                        Label(inThread ? "Quote" : "Reply in thread", systemImage: inThread ? "quote.bubble" : "text.bubble")
                             .font(.caption).padding(.horizontal, 8).padding(.vertical, 4)
                     }
                 }
@@ -257,8 +257,8 @@ struct MessageRowView: View {
         })
         .quickLookPreview($previewURL, in: imageURLs)
         .contextMenu {
-            Button(inThread && message.threadID != nil ? "复制消息链接" : "复制话题链接") { onCopyLink(message) }
-            Button(inThread ? "引用回复" : "打开话题") { onReply(message) }
+            Button(inThread && message.threadID != nil ? "Copy message link" : "Copy thread link") { onCopyLink(message) }
+            Button(inThread ? "Quote reply" : "Open thread") { onReply(message) }
         }
     }
 }
