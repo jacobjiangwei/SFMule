@@ -68,6 +68,9 @@ final class AppStore {
     var defaultProvider: CLIProviderKind = .copilot {
         didSet { UserDefaults.standard.set(defaultProvider.rawValue, forKey: "sfmule.defaultProvider") }
     }
+    var defaultRuntimeChoice: AgentRuntimeChoice = .copilotCLI {
+        didSet { UserDefaults.standard.set(defaultRuntimeChoice.rawValue, forKey: "sfmule.defaultRuntimeChoice") }
+    }
     var defaultModel: String = AgentModelCatalog.defaultModel {
         didSet { UserDefaults.standard.set(defaultModel, forKey: "sfmule.defaultModel") }
     }
@@ -140,6 +143,13 @@ final class AppStore {
            let prov = CLIProviderKind(rawValue: savedProv) {
             self.defaultProvider = prov
         }
+        if let savedChoice = UserDefaults.standard.string(forKey: "sfmule.defaultRuntimeChoice"),
+           let choice = AgentRuntimeChoice(rawValue: savedChoice) {
+            self.defaultRuntimeChoice = choice
+            self.defaultProvider = choice.cliProvider
+        } else {
+            self.defaultRuntimeChoice = self.defaultProvider == .claude ? .claudeCLI : .copilotCLI
+        }
         if let savedModel = UserDefaults.standard.string(forKey: "sfmule.defaultModel"), !savedModel.isEmpty {
             self.defaultModel = savedModel
         }
@@ -166,11 +176,82 @@ final class AppStore {
 
     func isCLIReady(_ provider: CLIProviderKind, customProvider: CustomLLMProviderConfig? = nil) -> Bool {
         guard let status = cliStatuses.first(where: { $0.provider == provider }) else { return false }
-        let effective = customProvider ?? defaultCustomProvider
+        let effective = provider == .copilot ? (customProvider ?? defaultCustomProvider) : customProvider
         return status.isReady(
             with: effective,
             hasAPIKey: effective.map { hasAPIKey(for: $0.id) } ?? false
         )
+    }
+
+    func isRuntimeReady(_ choice: AgentRuntimeChoice, customProvider: CustomLLMProviderConfig? = nil) -> Bool {
+        guard let status = cliStatuses.first(where: { $0.provider == choice.cliProvider }) else { return false }
+        switch choice {
+        case .copilotCLI, .claudeCLI:
+            return status.isInstalled && status.isAuthenticated
+        case .copilotBYOK:
+            guard status.isInstalled, let provider = customProvider ?? defaultCustomProvider else { return false }
+            return isCustomProviderReady(provider)
+        }
+    }
+
+    var isDefaultRuntimeReady: Bool {
+        isRuntimeReady(defaultRuntimeChoice)
+    }
+
+    func selectDefaultRuntimeChoice(_ choice: AgentRuntimeChoice) async {
+        defaultRuntimeChoice = choice
+        defaultProvider = choice.cliProvider
+        switch choice {
+        case .copilotCLI:
+            if defaultCustomProvider != nil {
+                await setDefaultCustomProvider(id: nil, syncRuntimeChoice: false)
+            }
+            if !AgentModelCatalog.contains(defaultModel, for: .copilotCLI) {
+                defaultModel = AgentModelCatalog.defaultModel
+            }
+        case .claudeCLI:
+            if defaultCustomProvider != nil {
+                await setDefaultCustomProvider(id: nil, syncRuntimeChoice: false)
+            }
+            if !AgentModelCatalog.contains(defaultModel, for: .claudeCLI) {
+                defaultModel = AgentModelCatalog.defaultClaudeModel
+            }
+        case .copilotBYOK:
+            if defaultCustomProvider == nil {
+                let candidate = customProviders.first(where: { isCustomProviderReady($0) }) ?? customProviders.first
+                if let candidate {
+                    await setDefaultCustomProvider(id: candidate.id, syncRuntimeChoice: false)
+                }
+            }
+        }
+    }
+
+    func runtimeChoice(for config: AgentConfig) -> AgentRuntimeChoice {
+        AgentRuntimeChoice.resolve(
+            provider: config.provider,
+            customProviderID: config.customProviderID,
+            hasDefaultCustomProvider: defaultCustomProvider != nil
+        )
+    }
+
+    func runtimeSummary(for config: AgentConfig) -> String {
+        let choice = runtimeChoice(for: config)
+        switch choice {
+        case .copilotCLI:
+            return "Copilot CLI · \(config.model)"
+        case .claudeCLI:
+            return "Claude CLI · \(config.model)"
+        case .copilotBYOK:
+            let trimmed = config.customProviderID?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            let bound = trimmed.isEmpty
+                ? defaultCustomProvider
+                : customProviders.first(where: { $0.id == trimmed })
+            if let bound {
+                let model = bound.trimmedWireModel.isEmpty ? config.model : bound.trimmedWireModel
+                return "Copilot CLI + BYOK (\(bound.name)) · \(model)"
+            }
+            return "Copilot CLI + BYOK · \(config.model)"
+        }
     }
 
     func customProviderBindingLabel(for customProviderID: String?) -> String {
@@ -387,10 +468,17 @@ final class AppStore {
             let id: String
             if let existing { id = existing.memberID }
             else {
+                let initialCustomProviderID: String? = switch defaultRuntimeChoice {
+                case .copilotCLI, .claudeCLI:
+                    CustomLLMProviderConfig.nativeSentinel
+                case .copilotBYOK:
+                    defaultCustomProvider?.id
+                }
                 let (member, _) = try await db.createAgent(
                     workspaceID: workspaceID, presetID: pid,
                     username: "", displayName: "",
-                    provider: defaultProvider, model: model, instruction: instructions[pid] ?? ""
+                    provider: defaultRuntimeChoice.cliProvider, model: model, instruction: instructions[pid] ?? "",
+                    customProviderID: initialCustomProviderID
                 )
                 id = member.id
             }
@@ -774,6 +862,15 @@ final class AppStore {
             }
             customProviders = loaded
             customProviderKeyPresence = presence
+            if UserDefaults.standard.string(forKey: "sfmule.defaultRuntimeChoice") == nil {
+                if defaultProvider == .claude {
+                    defaultRuntimeChoice = .claudeCLI
+                } else if loaded.contains(where: \.isDefault) {
+                    defaultRuntimeChoice = .copilotBYOK
+                } else {
+                    defaultRuntimeChoice = .copilotCLI
+                }
+            }
         } catch {
             statusBanner = "读取自定义 Provider 失败：\(error.localizedDescription)"
         }
@@ -791,13 +888,26 @@ final class AppStore {
             }
         }
         await refreshCustomProviders()
+        if saved.isDefault {
+            defaultRuntimeChoice = .copilotBYOK
+            defaultProvider = .copilot
+        }
         return saved
     }
 
-    func setDefaultCustomProvider(id: String?) async {
+    func setDefaultCustomProvider(id: String?, syncRuntimeChoice: Bool = true) async {
         do {
             try await db.setDefaultCustomProvider(id: id)
             await refreshCustomProviders()
+            if syncRuntimeChoice {
+                if let id, !id.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    defaultRuntimeChoice = .copilotBYOK
+                    defaultProvider = .copilot
+                } else if defaultRuntimeChoice == .copilotBYOK {
+                    defaultRuntimeChoice = .copilotCLI
+                    defaultProvider = .copilot
+                }
+            }
         } catch {
             statusBanner = "更新默认 BYOK 失败：\(error.localizedDescription)"
         }

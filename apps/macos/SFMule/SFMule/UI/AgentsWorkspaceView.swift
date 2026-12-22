@@ -18,8 +18,9 @@ struct AgentsWorkspaceView: View {
     @State private var selectedModelOption = AgentModelCatalog.defaultModel
     @State private var customModelDraft = ""
     @State private var instructionDraft = ""
-    @State private var providerDraft: CLIProviderKind = .copilot
+    @State private var runtimeChoiceDraft: AgentRuntimeChoice = .copilotCLI
     @State private var customProviderDraft = ""
+    @State private var showBYOKEditor = false
     @State private var enabledDraft = true
     @State private var selectedPlugins: Set<String> = []
     @State private var mcpChoices: [String] = []
@@ -102,7 +103,7 @@ struct AgentsWorkspaceView: View {
                                                 Text(agent.role).font(InterfaceTypography.metadata).padding(.horizontal, 6).padding(.vertical, 1)
                                                     .background(Color.purple.opacity(0.24), in: Capsule())
                                             }
-                                            Text("@\(agent.username)\(cfg.map { " · \($0.provider.rawValue) · \($0.model) · \(store.customProviderBindingLabel(for: $0.customProviderID))" } ?? "")")
+                                            Text("@\(agent.username)\(cfg.map { " · \(store.runtimeSummary(for: $0))" } ?? "")")
                                                 .font(InterfaceTypography.metadata.monospaced()).foregroundStyle(.secondary).lineLimit(1)
                                             Text(live.status == .working ? live.activity : agent.bio)
                                                 .font(InterfaceTypography.secondary).foregroundStyle(.secondary).lineLimit(2)
@@ -203,6 +204,11 @@ struct AgentsWorkspaceView: View {
         .onAppear { syncDraft(config) }
         .onChange(of: config) { _, next in syncDraft(next) }
         .task(id: member.id) { await refreshMCPServers(workspaceID: wsID, agentID: member.id) }
+        .sheet(isPresented: $showBYOKEditor) {
+            CustomLLMProviderEditorSheet(store: store, existing: nil) { saved in
+                customProviderDraft = saved.id
+            }
+        }
     }
 
     private func agentIdentity(_ member: Member) -> some View {
@@ -216,18 +222,30 @@ struct AgentsWorkspaceView: View {
         }
     }
 
+    @ViewBuilder
     private func quickModelPicker(_ config: AgentConfig) -> some View {
-        Picker("Model", selection: $selectedModelOption) {
-            ForEach(AgentModelCatalog.copilotOptions) { opt in Text(opt.id).tag(opt.id) }
-            if !AgentModelCatalog.contains(config.model) {
-                Text(config.model).tag(AgentModelCatalog.customSentinel)
+        let choice = store.runtimeChoice(for: config)
+        if choice == .copilotBYOK {
+            Text(store.runtimeSummary(for: config))
+                .font(InterfaceTypography.metadata.monospaced())
+                .padding(.horizontal, 8).padding(.vertical, 4)
+                .background(Color.cyan.opacity(0.14), in: Capsule())
+                .foregroundStyle(.cyan)
+                .lineLimit(1)
+        } else {
+            let options = AgentModelCatalog.options(for: choice)
+            Picker("Model", selection: $selectedModelOption) {
+                ForEach(options) { opt in Text(opt.id).tag(opt.id) }
+                if !AgentModelCatalog.contains(config.model, for: choice) {
+                    Text(config.model).tag(AgentModelCatalog.customSentinel)
+                }
             }
-        }
-        .labelsHidden().frame(width: 150)
-        .onChange(of: selectedModelOption) { _, next in
-            guard next != AgentModelCatalog.customSentinel, next != config.model else { return }
-            var updated = config; updated.model = next
-            Task { await store.saveAgentConfig(updated) }
+            .labelsHidden().frame(width: 165)
+            .onChange(of: selectedModelOption) { _, next in
+                guard next != AgentModelCatalog.customSentinel, next != config.model else { return }
+                var updated = config; updated.model = next
+                Task { await store.saveAgentConfig(updated) }
+            }
         }
     }
 
@@ -245,35 +263,66 @@ struct AgentsWorkspaceView: View {
     private func configPane(config: AgentConfig) -> some View {
         ScrollView {
         VStack(alignment: .leading, spacing: 12) {
-            LabeledContent("CLI provider") {
-                Picker("CLI provider", selection: $providerDraft) {
-                    ForEach(CLIProviderKind.allCases) { p in
-                        Text(p.displayName).tag(p)
+            LabeledContent("Runtime") {
+                Picker("Runtime", selection: $runtimeChoiceDraft) {
+                    ForEach(AgentRuntimeChoice.allCases) { choice in
+                        Text(choice.title).tag(choice)
                     }
-                }.labelsHidden().frame(maxWidth: 280)
+                }
+                .labelsHidden()
+                .pickerStyle(.segmented)
+                .frame(maxWidth: 360)
+                .onChange(of: runtimeChoiceDraft) { _, next in
+                    if next == .copilotBYOK {
+                        if customProviderDraft == CustomLLMProviderConfig.nativeSentinel {
+                            customProviderDraft = store.defaultCustomProvider?.id ?? store.customProviders.first?.id ?? ""
+                        }
+                    } else if !AgentModelCatalog.contains(selectedModelOption, for: next) && selectedModelOption != AgentModelCatalog.customSentinel {
+                        selectedModelOption = AgentModelCatalog.defaultModel(for: next)
+                    }
+                }
             }
-            LabeledContent("LLM Provider (BYOK)") {
-                CustomLLMProviderBindingPicker(store: store, selection: $customProviderDraft)
-                    .labelsHidden()
-                    .frame(maxWidth: 280)
-            }
-            LabeledContent("Model") {
-                Picker("Model", selection: $selectedModelOption) {
-                    ForEach(AgentModelCatalog.copilotOptions) { opt in Text(opt.label).tag(opt.id) }
-                    Divider()
-                    Text("Custom model ID…").tag(AgentModelCatalog.customSentinel)
-                }.labelsHidden().frame(maxWidth: 280)
+            if runtimeChoiceDraft == .copilotBYOK {
+                LabeledContent("BYOK Profile") {
+                    HStack(spacing: 8) {
+                        CustomLLMProviderBindingPicker(store: store, selection: $customProviderDraft)
+                            .labelsHidden()
+                            .frame(maxWidth: 260)
+                        Button("添加…") { showBYOKEditor = true }
+                            .buttonStyle(.bordered).controlSize(.small)
+                    }
+                }
+            } else {
+                LabeledContent("Model") {
+                    Picker("Model", selection: $selectedModelOption) {
+                        ForEach(AgentModelCatalog.options(for: runtimeChoiceDraft)) { opt in Text(opt.label).tag(opt.id) }
+                        Divider()
+                        Text("Custom model ID…").tag(AgentModelCatalog.customSentinel)
+                    }.labelsHidden().frame(maxWidth: 280)
+                }
             }
             HStack(spacing: 12) {
                 Toggle("Enabled", isOn: $enabledDraft).toggleStyle(.switch).fixedSize()
                 Spacer()
                 Button("Save configuration") {
                     var updated = config
-                    updated.provider = providerDraft
-                    updated.customProviderID = customProviderDraft.isEmpty ? nil : customProviderDraft
-                    updated.model = selectedModelOption == AgentModelCatalog.customSentinel
-                        ? (customModelDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? AgentModelCatalog.defaultModel : customModelDraft.trimmingCharacters(in: .whitespacesAndNewlines))
-                        : selectedModelOption
+                    updated.provider = runtimeChoiceDraft.cliProvider
+                    switch runtimeChoiceDraft {
+                    case .copilotCLI, .claudeCLI:
+                        updated.customProviderID = CustomLLMProviderConfig.nativeSentinel
+                        updated.model = selectedModelOption == AgentModelCatalog.customSentinel
+                            ? (customModelDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                               ? AgentModelCatalog.defaultModel(for: runtimeChoiceDraft)
+                               : customModelDraft.trimmingCharacters(in: .whitespacesAndNewlines))
+                            : selectedModelOption
+                    case .copilotBYOK:
+                        let cleanBYOK = customProviderDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+                        updated.customProviderID = (cleanBYOK.isEmpty || cleanBYOK == CustomLLMProviderConfig.nativeSentinel) ? nil : cleanBYOK
+                        let chosenProfile = updated.customProviderID.flatMap { id in store.customProviders.first(where: { $0.id == id }) } ?? store.defaultCustomProvider
+                        if let wireModel = chosenProfile?.trimmedWireModel, !wireModel.isEmpty {
+                            updated.model = wireModel
+                        }
+                    }
                     updated.systemInstruction = instructionDraft
                     updated.enabledMcpServers = enabledMcpDraft.sorted()
                     updated.disabledTools = disabledToolsDraft.sorted()
@@ -281,7 +330,7 @@ struct AgentsWorkspaceView: View {
                     Task { await store.saveAgentConfig(updated) }
                 }.buttonStyle(.borderedProminent).controlSize(.small).fixedSize()
             }
-            if selectedModelOption == AgentModelCatalog.customSentinel {
+            if runtimeChoiceDraft != .copilotBYOK && selectedModelOption == AgentModelCatalog.customSentinel {
                 TextField("Enter a custom model ID", text: $customModelDraft).textFieldStyle(.roundedBorder).frame(maxWidth: 280)
             }
             Text("System instructions").font(InterfaceTypography.secondary.weight(.semibold)).foregroundStyle(.secondary)
@@ -350,9 +399,11 @@ struct AgentsWorkspaceView: View {
     }
 
     private func syncDraft(_ config: AgentConfig) {
-        providerDraft = config.provider
-        customProviderDraft = config.customProviderID ?? ""
-        if AgentModelCatalog.contains(config.model) {
+        let choice = store.runtimeChoice(for: config)
+        runtimeChoiceDraft = choice
+        let rawCustom = config.customProviderID ?? ""
+        customProviderDraft = rawCustom == CustomLLMProviderConfig.nativeSentinel ? "" : rawCustom
+        if AgentModelCatalog.contains(config.model, for: choice) {
             selectedModelOption = config.model; customModelDraft = ""
         } else {
             selectedModelOption = AgentModelCatalog.customSentinel; customModelDraft = config.model

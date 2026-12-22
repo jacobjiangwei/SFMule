@@ -381,6 +381,16 @@
         }
       }
     },
+    "Auto (CLI default model)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自动（使用 CLI 默认模型）"
+          }
+        }
+      }
+    },
     "Auto (Copilot selects the model)": {
       "localizations": {
         "zh-Hans": {
@@ -397,6 +407,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "自动滚动"
+          }
+        }
+      }
+    },
+    "BYOK Profile": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "BYOK 配置"
           }
         }
       }
@@ -697,6 +717,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "选本地仓库…"
+          }
+        }
+      }
+    },
+    "Choose one of three runtimes: official Copilot CLI, official Claude CLI, or Copilot CLI + BYOK (DeepSeek, OpenRouter, Ollama, etc.).": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "三选一：官方 Copilot CLI、官方 Claude CLI，或 Copilot CLI + BYOK（DeepSeek、OpenRouter、Ollama 等）。"
+          }
+        }
+      }
+    },
+    "Choose one runtime: official Copilot CLI, official Claude CLI, or Copilot CLI + BYOK (DeepSeek, OpenRouter, Ollama, etc.).": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "三选一：官方 Copilot CLI、官方 Claude CLI，或 Copilot CLI + BYOK（DeepSeek、OpenRouter、Ollama 等）。"
           }
         }
       }
@@ -1397,6 +1437,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "默认执行权限策略"
+          }
+        }
+      }
+    },
+    "Default runtime": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "默认运行方式"
           }
         }
       }
@@ -2651,6 +2701,16 @@
         }
       }
     },
+    "New workspaces and agents use this default runtime and model. You can change them for any agent later.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新建工作区与 Agent 将默认使用这里的运行方式与模型，后续可按单个 Agent 随时调整。"
+          }
+        }
+      }
+    },
     "New workspace…": {
       "localizations": {
         "zh-Hans": {
@@ -3517,6 +3577,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "执行中 · 已完成 %lld 步"
+          }
+        }
+      }
+    },
+    "Runtime": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "运行方式"
           }
         }
       }

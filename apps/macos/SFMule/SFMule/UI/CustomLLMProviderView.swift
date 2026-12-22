@@ -33,9 +33,9 @@ struct CustomLLMProviderEditorSheet: View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(isEditing ? "编辑自定义 LLM Provider（BYOK）" : "添加自定义 LLM Provider（BYOK）")
+                    Text(isEditing ? "编辑 BYOK 配置（Copilot CLI + BYOK）" : "添加 BYOK 配置（Copilot CLI + BYOK）")
                         .font(.title3.bold())
-                    Text("API Key 仅存入 macOS Keychain，不写入 SQLite 或日志。")
+                    Text("由 Copilot CLI 承载执行并转发到你的模型端点（如 DeepSeek、OpenRouter、Ollama）。API Key 仅存 macOS Keychain。")
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer()
@@ -277,9 +277,9 @@ struct CustomLLMProviderBindingPicker: View {
 
     private var globalDefaultLabel: String {
         if let def = store.defaultCustomProvider {
-            return "跟随全局默认（\(def.name)）"
+            return "默认 BYOK（\(def.name)）"
         }
-        return "跟随全局默认（原生 CLI 认证）"
+        return "尚未设置默认 BYOK"
     }
 
     private var isSelectionMissing: Bool {
@@ -289,13 +289,13 @@ struct CustomLLMProviderBindingPicker: View {
     }
 
     var body: some View {
-        Picker("BYOK Provider", selection: $selection) {
+        Picker("BYOK Profile", selection: $selection) {
             Text(globalDefaultLabel).tag("")
-            Text("强制使用原生 CLI 认证").tag(CustomLLMProviderConfig.nativeSentinel)
             if !store.customProviders.isEmpty {
                 Divider()
                 ForEach(store.customProviders) { provider in
-                    Text("\(provider.name)（\(provider.preset.displayName)）").tag(provider.id)
+                    let modelNote = provider.trimmedWireModel.isEmpty ? provider.preset.displayName : provider.trimmedWireModel
+                    Text("\(provider.name)（\(modelNote)）").tag(provider.id)
                 }
             }
             if isSelectionMissing {

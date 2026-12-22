@@ -39,6 +39,43 @@ nonisolated enum CLIProviderKind: String, Codable, CaseIterable, Identifiable, S
     }
 }
 
+nonisolated enum AgentRuntimeChoice: String, Codable, CaseIterable, Identifiable, Sendable {
+    case copilotCLI
+    case claudeCLI
+    case copilotBYOK
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .copilotCLI: return "Copilot CLI"
+        case .claudeCLI: return "Claude CLI"
+        case .copilotBYOK: return "Copilot CLI + BYOK"
+        }
+    }
+
+    var cliProvider: CLIProviderKind {
+        switch self {
+        case .copilotCLI, .copilotBYOK: return .copilot
+        case .claudeCLI: return .claude
+        }
+    }
+
+    var usesBYOK: Bool { self == .copilotBYOK }
+
+    static func resolve(
+        provider: CLIProviderKind,
+        customProviderID: String?,
+        hasDefaultCustomProvider: Bool
+    ) -> AgentRuntimeChoice {
+        if provider == .claude { return .claudeCLI }
+        let trimmed = customProviderID?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if trimmed == CustomLLMProviderConfig.nativeSentinel { return .copilotCLI }
+        if !trimmed.isEmpty || hasDefaultCustomProvider { return .copilotBYOK }
+        return .copilotCLI
+    }
+}
+
 nonisolated enum CustomLLMProviderPreset: String, Codable, CaseIterable, Identifiable, Sendable {
     case deepseek
     case openrouter
@@ -383,6 +420,7 @@ nonisolated struct AgentModelOption: Identifiable, Hashable, Sendable {
 
 nonisolated enum AgentModelCatalog {
     static let defaultModel = "gemini-4-neon"
+    static let defaultClaudeModel = "claude-sonnet-4-20250514"
     static let customSentinel = "__custom__"
 
     static let copilotOptions: [AgentModelOption] = [
@@ -399,8 +437,28 @@ nonisolated enum AgentModelCatalog {
         AgentModelOption(id: "auto", label: String(localized: "Auto (Copilot selects the model)")),
     ]
 
-    static func contains(_ id: String) -> Bool {
-        copilotOptions.contains(where: { $0.id == id })
+    static let claudeOptions: [AgentModelOption] = [
+        AgentModelOption(id: "claude-sonnet-4-20250514", label: "Claude Sonnet 4 (default)"),
+        AgentModelOption(id: "claude-opus-4-20250514", label: "Claude Opus 4"),
+        AgentModelOption(id: "auto", label: String(localized: "Auto (CLI default model)")),
+    ]
+
+    static func options(for choice: AgentRuntimeChoice) -> [AgentModelOption] {
+        switch choice {
+        case .claudeCLI: return claudeOptions
+        case .copilotCLI, .copilotBYOK: return copilotOptions
+        }
+    }
+
+    static func defaultModel(for choice: AgentRuntimeChoice) -> String {
+        switch choice {
+        case .claudeCLI: return defaultClaudeModel
+        case .copilotCLI, .copilotBYOK: return defaultModel
+        }
+    }
+
+    static func contains(_ id: String, for choice: AgentRuntimeChoice = .copilotCLI) -> Bool {
+        options(for: choice).contains(where: { $0.id == id })
     }
 }
 

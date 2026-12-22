@@ -37,11 +37,34 @@ struct CreateWorkspaceOnboardingView: View {
     @State private var copiedInstallCommandFor: CLIProviderKind?
 
     private var selectedCLIStatus: CLIHealthStatus? {
-        store.cliStatuses.first(where: { $0.provider == store.defaultProvider })
+        store.cliStatuses.first(where: { $0.provider == store.defaultRuntimeChoice.cliProvider })
     }
 
     private var isSelectedCLIReady: Bool {
-        store.isCLIReady(store.defaultProvider)
+        store.isDefaultRuntimeReady
+    }
+
+    private var runtimeChoiceBinding: Binding<AgentRuntimeChoice> {
+        Binding(
+            get: { store.defaultRuntimeChoice },
+            set: { next in
+                Task {
+                    await store.selectDefaultRuntimeChoice(next)
+                    syncDefaultModelDraft()
+                }
+            }
+        )
+    }
+
+    private func syncDefaultModelDraft() {
+        let choice = store.defaultRuntimeChoice
+        if AgentModelCatalog.contains(store.defaultModel, for: choice) {
+            selectedDefaultModelOption = store.defaultModel
+            customDefaultModel = ""
+        } else {
+            selectedDefaultModelOption = AgentModelCatalog.customSentinel
+            customDefaultModel = store.defaultModel
+        }
     }
 
     var body: some View {
@@ -147,12 +170,7 @@ struct CreateWorkspaceOnboardingView: View {
         .preferredColorScheme(.dark)
         .onAppear {
             step = initialStep
-            if AgentModelCatalog.contains(store.defaultModel) {
-                selectedDefaultModelOption = store.defaultModel
-            } else {
-                selectedDefaultModelOption = AgentModelCatalog.customSentinel
-                customDefaultModel = store.defaultModel
-            }
+            syncDefaultModelDraft()
             if let wsID = store.pendingSetupWorkspaceID {
                 createdWorkspace = store.workspaces.first(where: { $0.id == wsID })
             }
@@ -160,6 +178,7 @@ struct CreateWorkspaceOnboardingView: View {
         .task {
             await store.refreshCustomProviders()
             await refreshCLI()
+            syncDefaultModelDraft()
         }
     }
 
@@ -169,7 +188,7 @@ struct CreateWorkspaceOnboardingView: View {
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Step 1: Check your CLI and sign-in").font(.headline)
-                        Text("Detects Copilot CLI, Claude Code CLI, and BYOK profiles. If the selected CLI is installed with a valid BYOK profile, you can skip official OAuth.")
+                        Text("Choose one runtime: official Copilot CLI, official Claude CLI, or Copilot CLI + BYOK (DeepSeek, OpenRouter, Ollama, etc.).")
                             .font(.caption).foregroundStyle(.secondary)
                     }
                     Spacer()
@@ -182,30 +201,23 @@ struct CreateWorkspaceOnboardingView: View {
                     .buttonStyle(.bordered).controlSize(.small).disabled(checkingCLI)
                 }
 
-                Picker("Default CLI", selection: $store.defaultProvider) {
-                    ForEach(CLIProviderKind.allCases) { p in
-                        Text(p.displayName).tag(p)
+                Picker("Runtime", selection: runtimeChoiceBinding) {
+                    ForEach(AgentRuntimeChoice.allCases) { choice in
+                        Text(choice.title).tag(choice)
                     }
                 }
                 .pickerStyle(.segmented)
 
-                ForEach(store.cliStatuses) { status in
-                    let isSelected = status.provider == store.defaultProvider
-                    let cliReady = store.isCLIReady(status.provider)
-                    let readyViaBYOK = status.isInstalled && !status.isAuthenticated && cliReady
+                if let status = selectedCLIStatus {
+                    let isBYOKMode = store.defaultRuntimeChoice == .copilotBYOK
+                    let cliCardReady = isBYOKMode ? status.isInstalled : (status.isInstalled && status.isAuthenticated)
                     HStack(alignment: .top, spacing: 12) {
-                        Image(systemName: status.isInstalled ? (cliReady ? "checkmark.circle.fill" : "exclamationmark.triangle.fill") : "xmark.circle.fill")
-                            .foregroundStyle(status.isInstalled ? (cliReady ? .green : .orange) : .red)
+                        Image(systemName: status.isInstalled ? (cliCardReady ? "checkmark.circle.fill" : "exclamationmark.triangle.fill") : "xmark.circle.fill")
+                            .foregroundStyle(status.isInstalled ? (cliCardReady ? .green : .orange) : .red)
                             .font(.title3)
                         VStack(alignment: .leading, spacing: 4) {
                             HStack(spacing: 8) {
                                 Text(status.provider.displayName).font(.callout.weight(.semibold))
-                                if isSelected {
-                                    Text("Selected")
-                                        .font(.caption2.weight(.semibold))
-                                        .padding(.horizontal, 6).padding(.vertical, 1)
-                                        .background(Color.accentColor.opacity(0.28), in: Capsule())
-                                }
                                 if let ver = status.version {
                                     Text(ver).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                                 }
@@ -213,9 +225,12 @@ struct CreateWorkspaceOnboardingView: View {
                             if let bin = status.binaryPath {
                                 Text(bin).font(InterfaceTypography.code).foregroundStyle(.secondary).lineLimit(1)
                             }
-                            if readyViaBYOK, let def = store.defaultCustomProvider {
-                                Text("已通过默认 BYOK「\(def.name)」就绪，可跳过官方 OAuth。")
-                                    .font(.caption).foregroundStyle(.green)
+                            if isBYOKMode {
+                                Text(status.isInstalled
+                                     ? "Copilot CLI 已就绪（BYOK 模式无需 GitHub 登录，下方配置模型端点与 API Key 即可）。"
+                                     : "Copilot CLI + BYOK 需要先安装 Copilot CLI 作为本地执行引擎（无需 GitHub 登录）。")
+                                    .font(.caption)
+                                    .foregroundStyle(status.isInstalled ? .green : .orange)
                             } else {
                                 Text(status.authDetail).font(.caption).foregroundStyle(.secondary)
                             }
@@ -235,78 +250,82 @@ struct CreateWorkspaceOnboardingView: View {
                             }
                         }
                         Spacer(minLength: 8)
-                        if status.isInstalled {
-                            Button(status.isAuthenticated ? "Sign in again" : "Sign in with CLI") {
-                                Task { await store.launchCLILogin(status.provider) }
-                            }
-                            .buttonStyle(.borderedProminent).controlSize(.small)
-                        } else {
+                        if !status.isInstalled {
                             Button("Install in Terminal…") {
                                 pendingInstallProvider = status.provider
+                            }
+                            .buttonStyle(.borderedProminent).controlSize(.small)
+                        } else if !isBYOKMode {
+                            Button(status.isAuthenticated ? "Sign in again" : "Sign in with CLI") {
+                                Task { await store.launchCLILogin(status.provider) }
                             }
                             .buttonStyle(.borderedProminent).controlSize(.small)
                         }
                     }
                     .padding(12)
-                    .background(Color.white.opacity(isSelected ? 0.08 : 0.04), in: RoundedRectangle(cornerRadius: 10))
-                    .overlay(RoundedRectangle(cornerRadius: 10).stroke(isSelected ? Color.accentColor.opacity(0.55) : Color.white.opacity(0.06)))
+                    .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
+                    .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.accentColor.opacity(0.45)))
                 }
 
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("自定义 LLM Provider（BYOK · 可选）").font(.callout.weight(.semibold))
-                            Text("支持 DeepSeek、OpenRouter、Ollama、Anthropic、OpenAI 等；API Key 仅存 macOS Keychain。")
-                                .font(.caption).foregroundStyle(.secondary)
-                        }
-                        Spacer()
-                        Button("配置 BYOK…") {
-                            editingBYOKProvider = nil
-                            showBYOKEditor = true
-                        }
-                        .buttonStyle(.bordered).controlSize(.small)
-                    }
-
-                    if store.customProviders.isEmpty {
-                        Text("尚未检测到已有 BYOK 配置。若你使用官方账号登录，可直接跳过；若想使用 DeepSeek / Ollama 等自备模型，点击右上角「配置 BYOK…」。")
-                            .font(.caption).foregroundStyle(.secondary)
-                    } else {
-                        Picker("默认 BYOK 配置", selection: Binding(
-                            get: { store.defaultCustomProvider?.id ?? "" },
-                            set: { next in
-                                Task { await store.setDefaultCustomProvider(id: next.isEmpty ? nil : next) }
+                if store.defaultRuntimeChoice == .copilotBYOK {
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("BYOK 模型配置（DeepSeek / OpenRouter / Ollama 等）").font(.callout.weight(.semibold))
+                                Text("由 Copilot CLI 转发至你自己的端点与模型；API Key 仅存 macOS Keychain。")
+                                    .font(.caption).foregroundStyle(.secondary)
                             }
-                        )) {
-                            Text("不使用 BYOK（走 CLI 原生官方认证）").tag("")
-                            ForEach(store.customProviders) { provider in
-                                let readyText = store.isCustomProviderReady(provider) ? "已就绪" : "缺少 API Key"
-                                Text("\(provider.name) · \(provider.preset.displayName)（\(readyText)）").tag(provider.id)
+                            Spacer()
+                            Button("添加 BYOK…") {
+                                editingBYOKProvider = nil
+                                showBYOKEditor = true
                             }
+                            .buttonStyle(.borderedProminent).controlSize(.small)
                         }
 
-                        if let def = store.defaultCustomProvider {
-                            HStack(spacing: 8) {
-                                let ready = store.isCustomProviderReady(def)
-                                Image(systemName: ready ? "checkmark.seal.fill" : "exclamationmark.triangle.fill")
-                                    .foregroundStyle(ready ? .green : .orange)
-                                Text(ready
-                                     ? "已启用默认 BYOK：\(def.name)（\(def.trimmedBaseURL)）"
-                                     : "所选 BYOK「\(def.name)」尚未保存 Keychain API Key，请先编辑补填。")
-                                    .font(.caption)
-                                    .foregroundStyle(ready ? .green : .orange)
-                                    .lineLimit(1)
-                                Spacer()
-                                Button("编辑") {
-                                    editingBYOKProvider = def
-                                    showBYOKEditor = true
+                        if store.customProviders.isEmpty {
+                            Text("尚未添加 BYOK 配置。点击右上角「添加 BYOK…」填写 DeepSeek / Ollama 等端点和 API Key。")
+                                .font(.caption).foregroundStyle(.orange)
+                        } else {
+                            Picker("当前 BYOK 配置", selection: Binding(
+                                get: { store.defaultCustomProvider?.id ?? "" },
+                                set: { next in
+                                    Task { await store.setDefaultCustomProvider(id: next.isEmpty ? nil : next, syncRuntimeChoice: false) }
                                 }
-                                .buttonStyle(.borderless).controlSize(.small)
+                            )) {
+                                if store.defaultCustomProvider == nil {
+                                    Text("请选择一个 BYOK 配置…").tag("")
+                                }
+                                ForEach(store.customProviders) { provider in
+                                    let readyText = store.isCustomProviderReady(provider) ? "已就绪" : "缺少 API Key"
+                                    Text("\(provider.name) · \(provider.trimmedWireModel.isEmpty ? provider.preset.displayName : provider.trimmedWireModel)（\(readyText)）").tag(provider.id)
+                                }
+                            }
+
+                            if let def = store.defaultCustomProvider {
+                                HStack(spacing: 8) {
+                                    let ready = store.isCustomProviderReady(def)
+                                    Image(systemName: ready ? "checkmark.seal.fill" : "exclamationmark.triangle.fill")
+                                        .foregroundStyle(ready ? .green : .orange)
+                                    Text(ready
+                                         ? "已就绪：\(def.name)（\(def.trimmedBaseURL)）"
+                                         : "所选 BYOK「\(def.name)」尚未保存 Keychain API Key，请先编辑补填。")
+                                        .font(.caption)
+                                        .foregroundStyle(ready ? .green : .orange)
+                                        .lineLimit(1)
+                                    Spacer()
+                                    Button("编辑") {
+                                        editingBYOKProvider = def
+                                        showBYOKEditor = true
+                                    }
+                                    .buttonStyle(.borderless).controlSize(.small)
+                                }
                             }
                         }
                     }
+                    .padding(12)
+                    .background(Color.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 10))
                 }
-                .padding(12)
-                .background(Color.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 10))
 
                 Picker("Default permission policy", selection: $store.permissionMode) {
                     ForEach(PermissionMode.allCases) { mode in Text(mode.title).tag(mode) }
@@ -321,44 +340,72 @@ struct CreateWorkspaceOnboardingView: View {
     private var step2ModelPreference: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("Step 2: Choose a CLI and model").font(.headline)
-            Text("New workspaces and agents use this default CLI and model. You can change them for any agent later.")
+            Text("New workspaces and agents use this default runtime and model. You can change them for any agent later.")
                 .font(.caption).foregroundStyle(.secondary)
 
-            Picker("Default CLI", selection: $store.defaultProvider) {
-                ForEach(CLIProviderKind.allCases) { p in
-                    Text(p.displayName).tag(p)
+            Picker("Runtime", selection: runtimeChoiceBinding) {
+                ForEach(AgentRuntimeChoice.allCases) { choice in
+                    Text(choice.title).tag(choice)
                 }
             }
+            .pickerStyle(.segmented)
 
-            if let def = store.defaultCustomProvider, !def.trimmedWireModel.isEmpty {
-                HStack(spacing: 8) {
-                    Image(systemName: "sparkles").foregroundStyle(.cyan)
-                    Text("当前已启用全局默认 BYOK「\(def.name)」，运行时将优先使用 Wire Model：\(def.trimmedWireModel)")
-                        .font(.caption).foregroundStyle(.cyan)
-                }
-                .padding(10)
-                .background(Color.cyan.opacity(0.1), in: RoundedRectangle(cornerRadius: 8))
-            }
-
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Preferred model").font(.callout.weight(.medium))
-                Picker("", selection: $selectedDefaultModelOption) {
-                    ForEach(AgentModelCatalog.copilotOptions) { opt in Text(opt.label).tag(opt.id) }
-                    Divider()
-                    Text("Custom model ID…").tag(AgentModelCatalog.customSentinel)
-                }
-                .labelsHidden()
-                .onChange(of: selectedDefaultModelOption) { _, next in
-                    if next != AgentModelCatalog.customSentinel { store.defaultModel = next }
-                }
-
-                if selectedDefaultModelOption == AgentModelCatalog.customSentinel {
-                    TextField("Enter a custom model ID (e.g. claude-sonnet-4-20250514 / deepseek-chat)", text: $customDefaultModel)
-                        .textFieldStyle(.roundedBorder)
-                        .onChange(of: customDefaultModel) { _, val in
-                            let clean = val.trimmingCharacters(in: .whitespacesAndNewlines)
-                            if !clean.isEmpty { store.defaultModel = clean }
+            if store.defaultRuntimeChoice == .copilotBYOK {
+                VStack(alignment: .leading, spacing: 10) {
+                    if let def = store.defaultCustomProvider {
+                        HStack(spacing: 8) {
+                            Image(systemName: "sparkles").foregroundStyle(.cyan)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("当前 BYOK：\(def.name)（\(def.preset.displayName)）")
+                                    .font(.callout.weight(.semibold))
+                                Text("Base URL：\(def.trimmedBaseURL) · Model：\(def.trimmedWireModel.isEmpty ? store.defaultModel : def.trimmedWireModel)")
+                                    .font(InterfaceTypography.code).foregroundStyle(.secondary).lineLimit(1)
+                            }
+                            Spacer()
+                            Button("编辑 BYOK") {
+                                editingBYOKProvider = def
+                                showBYOKEditor = true
+                            }
+                            .buttonStyle(.bordered).controlSize(.small)
                         }
+                        .padding(10)
+                        .background(Color.cyan.opacity(0.1), in: RoundedRectangle(cornerRadius: 8))
+                    } else {
+                        HStack {
+                            Text("尚未选择 BYOK 配置，请添加或选择一个配置（如 DeepSeek / Ollama）。")
+                                .font(.caption).foregroundStyle(.orange)
+                            Spacer()
+                            Button("添加 BYOK…") {
+                                editingBYOKProvider = nil
+                                showBYOKEditor = true
+                            }
+                            .buttonStyle(.borderedProminent).controlSize(.small)
+                        }
+                        .padding(10)
+                        .background(Color.orange.opacity(0.1), in: RoundedRectangle(cornerRadius: 8))
+                    }
+                }
+            } else {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Preferred model").font(.callout.weight(.medium))
+                    Picker("", selection: $selectedDefaultModelOption) {
+                        ForEach(AgentModelCatalog.options(for: store.defaultRuntimeChoice)) { opt in Text(opt.label).tag(opt.id) }
+                        Divider()
+                        Text("Custom model ID…").tag(AgentModelCatalog.customSentinel)
+                    }
+                    .labelsHidden()
+                    .onChange(of: selectedDefaultModelOption) { _, next in
+                        if next != AgentModelCatalog.customSentinel { store.defaultModel = next }
+                    }
+
+                    if selectedDefaultModelOption == AgentModelCatalog.customSentinel {
+                        TextField("Enter a custom model ID (e.g. claude-sonnet-4-20250514)", text: $customDefaultModel)
+                            .textFieldStyle(.roundedBorder)
+                            .onChange(of: customDefaultModel) { _, val in
+                                let clean = val.trimmingCharacters(in: .whitespacesAndNewlines)
+                                if !clean.isEmpty { store.defaultModel = clean }
+                            }
+                    }
                 }
             }
         }
@@ -513,13 +560,23 @@ struct CreateWorkspaceOnboardingView: View {
                             if checked {
                                 Button("Instructions / Extensions") { configuringPreset = preset }
                                     .buttonStyle(.bordered).controlSize(.small)
-                                Picker("", selection: Binding(
-                                    get: { perPresetModels[preset.id] ?? store.defaultModel },
-                                    set: { perPresetModels[preset.id] = $0 }
-                                )) {
-                                    ForEach(AgentModelCatalog.copilotOptions) { opt in Text(opt.id).tag(opt.id) }
+                                if store.defaultRuntimeChoice == .copilotBYOK, let def = store.defaultCustomProvider {
+                                    Text(def.trimmedWireModel.isEmpty ? def.name : def.trimmedWireModel)
+                                        .font(InterfaceTypography.code)
+                                        .padding(.horizontal, 8).padding(.vertical, 4)
+                                        .background(Color.cyan.opacity(0.14), in: RoundedRectangle(cornerRadius: 6))
+                                        .foregroundStyle(.cyan)
+                                        .lineLimit(1)
+                                } else {
+                                    let modelOptions = AgentModelCatalog.options(for: store.defaultRuntimeChoice)
+                                    Picker("", selection: Binding(
+                                        get: { perPresetModels[preset.id] ?? store.defaultModel },
+                                        set: { perPresetModels[preset.id] = $0 }
+                                    )) {
+                                        ForEach(modelOptions) { opt in Text(opt.id).tag(opt.id) }
+                                    }
+                                    .labelsHidden().frame(width: 155)
                                 }
-                                .labelsHidden().frame(width: 155)
                             }
                         }
                         .padding(10)

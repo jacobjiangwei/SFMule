@@ -10,8 +10,9 @@ struct AddAgentWizardView: View {
     @State private var customRole = ""
     @State private var displayName = ""
     @State private var username = ""
-    @State private var provider: CLIProviderKind = .copilot
+    @State private var runtimeChoice: AgentRuntimeChoice = .copilotCLI
     @State private var customProviderID = ""
+    @State private var showBYOKEditor = false
     @State private var selectedModelOption = AgentModelCatalog.defaultModel
     @State private var customModel = ""
     @State private var instruction = ""
@@ -24,8 +25,16 @@ struct AddAgentWizardView: View {
 
     private var selectedPreset: RolePreset? { usePreset ? RolePresets.find(presetID) : nil }
     private var resolvedModel: String {
-        selectedModelOption == AgentModelCatalog.customSentinel
-            ? (customModel.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? AgentModelCatalog.defaultModel : customModel.trimmingCharacters(in: .whitespacesAndNewlines))
+        if runtimeChoice == .copilotBYOK {
+            let chosen = customProviderID.isEmpty
+                ? store.defaultCustomProvider
+                : store.customProviders.first(where: { $0.id == customProviderID })
+            if let wire = chosen?.trimmedWireModel, !wire.isEmpty { return wire }
+        }
+        return selectedModelOption == AgentModelCatalog.customSentinel
+            ? (customModel.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+               ? AgentModelCatalog.defaultModel(for: runtimeChoice)
+               : customModel.trimmingCharacters(in: .whitespacesAndNewlines))
             : selectedModelOption
     }
 
@@ -82,23 +91,38 @@ struct AddAgentWizardView: View {
                     TextField("Display name (optional)", text: $displayName).textFieldStyle(.roundedBorder)
                     TextField("@username (generated if blank)", text: $username).textFieldStyle(.roundedBorder)
                 }
-                HStack(spacing: 10) {
-                    Picker("CLI provider", selection: $provider) {
-                        ForEach(CLIProviderKind.allCases) { p in
-                            Text(p.displayName).tag(p)
-                        }
+                Picker("Runtime", selection: $runtimeChoice) {
+                    ForEach(AgentRuntimeChoice.allCases) { choice in
+                        Text(choice.title).tag(choice)
                     }
+                }
+                .pickerStyle(.segmented)
+                .onChange(of: runtimeChoice) { _, next in
+                    if next == .copilotBYOK {
+                        if customProviderID.isEmpty || customProviderID == CustomLLMProviderConfig.nativeSentinel {
+                            customProviderID = store.defaultCustomProvider?.id ?? store.customProviders.first?.id ?? ""
+                        }
+                    } else if !AgentModelCatalog.contains(selectedModelOption, for: next) && selectedModelOption != AgentModelCatalog.customSentinel {
+                        selectedModelOption = AgentModelCatalog.defaultModel(for: next)
+                    }
+                }
+                if runtimeChoice == .copilotBYOK {
+                    HStack(spacing: 8) {
+                        CustomLLMProviderBindingPicker(store: store, selection: $customProviderID)
+                        Button("添加 BYOK…") { showBYOKEditor = true }
+                            .buttonStyle(.bordered).controlSize(.small)
+                    }
+                } else {
                     Picker("Model", selection: $selectedModelOption) {
-                        ForEach(AgentModelCatalog.copilotOptions) { opt in
+                        ForEach(AgentModelCatalog.options(for: runtimeChoice)) { opt in
                             Text(opt.label).tag(opt.id)
                         }
                         Divider()
                         Text("Custom model ID…").tag(AgentModelCatalog.customSentinel)
                     }
-                }
-                CustomLLMProviderBindingPicker(store: store, selection: $customProviderID)
-                if selectedModelOption == AgentModelCatalog.customSentinel {
-                    TextField("Enter a custom model ID", text: $customModel).textFieldStyle(.roundedBorder)
+                    if selectedModelOption == AgentModelCatalog.customSentinel {
+                        TextField("Enter a custom model ID", text: $customModel).textFieldStyle(.roundedBorder)
+                    }
                 }
                 TextField("System instructions (leave blank to use the role defaults)", text: $instruction, axis: .vertical)
                     .lineLimit(3...5).textFieldStyle(.roundedBorder)
@@ -141,9 +165,17 @@ struct AddAgentWizardView: View {
         }
         .padding(22)
         .frame(width: 560)
+        .sheet(isPresented: $showBYOKEditor) {
+            CustomLLMProviderEditorSheet(store: store, existing: nil) { saved in
+                customProviderID = saved.id
+            }
+        }
         .onAppear {
-            provider = store.defaultProvider
-            if AgentModelCatalog.contains(store.defaultModel) {
+            runtimeChoice = store.defaultRuntimeChoice
+            if runtimeChoice == .copilotBYOK {
+                customProviderID = store.defaultCustomProvider?.id ?? store.customProviders.first?.id ?? ""
+            }
+            if AgentModelCatalog.contains(store.defaultModel, for: runtimeChoice) {
                 selectedModelOption = store.defaultModel
             } else {
                 selectedModelOption = AgentModelCatalog.customSentinel
@@ -159,11 +191,17 @@ struct AddAgentWizardView: View {
         guard let workspaceID = store.activeWorkspaceID else { errorMessage = String(localized: "Choose a workspace first."); return }
         creating = true
         defer { creating = false }
+        let boundCustomProviderID: String? = switch runtimeChoice {
+        case .copilotCLI, .claudeCLI:
+            CustomLLMProviderConfig.nativeSentinel
+        case .copilotBYOK:
+            customProviderID.isEmpty ? nil : customProviderID
+        }
         guard let id = await store.addAgent(
             presetID: usePreset ? presetID : nil, customRole: customRole,
             username: username, displayName: displayName,
-            provider: provider, model: resolvedModel, instruction: instruction,
-            customProviderID: customProviderID.isEmpty ? nil : customProviderID
+            provider: runtimeChoice.cliProvider, model: resolvedModel, instruction: instruction,
+            customProviderID: boundCustomProviderID
         ) else { errorMessage = store.statusBanner ?? String(localized: "Could not create the agent."); return }
         let extensions = AgentExtensions(paths: store.paths)
         do {
