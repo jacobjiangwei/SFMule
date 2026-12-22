@@ -2,6 +2,7 @@
 set -euo pipefail
 umask 077
 
+root="$(cd "$(dirname "$0")/.." && pwd)"
 : "${RUNNER_TEMP:?}" "${GITHUB_OUTPUT:?}" "${DEVELOPER_ID_P12_BASE64:?}" "${DEVELOPER_ID_P12_PASSWORD:?}"
 : "${ASC_KEY_BASE64:?}" "${ASC_KEY_ID:?}" "${ASC_ISSUER_ID:?}"
 stage="${1:?Usage: sign-release.sh STAGE_DIRECTORY OUTPUT_DIRECTORY}"
@@ -52,8 +53,7 @@ codesign --force --keychain "$keychain" --sign "$identity" --timestamp --options
 codesign --verify --deep --strict --verbose=2 "$app"
 mkdir -p "$output"
 dmg="$output/SFMule.dmg"
-ln -s /Applications "$stage/Applications"
-hdiutil create -quiet -volname SFMule -srcfolder "$stage" -format UDZO "$dmg"
+bash "$root/scripts/create-dmg.sh" "$stage" "$dmg"
 codesign --keychain "$keychain" --sign "$identity" --timestamp "$dmg"
 
 printf '%s' "$ASC_KEY_BASE64" | base64 -D > "$temp/AuthKey.p8"

@@ -12,8 +12,10 @@ xcodebuild -project "$root/apps/macos/SFMule/SFMule.xcodeproj" -scheme SFMule \
   -disableAutomaticPackageResolution CODE_SIGNING_ALLOWED=NO build -quiet
 
 stage="$output/stage"
-mkdir -p "$stage/Licenses"
+mkdir -p "$stage"
 ditto "$output/DerivedData/Build/Products/Release/SFMule.app" "$stage/SFMule.app"
-cp "$root/LICENSE" "$stage/Licenses/SFMule.txt"
-cp "$output/packages/checkouts/MermaidKit/LICENSE" "$stage/Licenses/MermaidKit.txt"
-cp "$output/packages/checkouts/Yams/LICENSE" "$stage/Licenses/Yams.txt"
+licenses="$stage/SFMule.app/Contents/Resources/Licenses"
+mkdir -p "$licenses"
+cp "$root/LICENSE" "$licenses/SFMule.txt"
+cp "$output/packages/checkouts/MermaidKit/LICENSE" "$licenses/MermaidKit.txt"
+cp "$output/packages/checkouts/Yams/LICENSE" "$licenses/Yams.txt"
