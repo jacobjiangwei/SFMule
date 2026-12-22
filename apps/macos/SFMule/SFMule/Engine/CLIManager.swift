@@ -16,7 +16,8 @@ actor CLIManager {
             return CLIHealthStatus(
                 provider: provider, binaryPath: nil, version: nil,
                 isInstalled: false, isAuthenticated: false,
-                authDetail: "未检测到 `\(provider.binaryName)`，请先在本机安装。", checkedAt: now
+                authDetail: "未检测到 `\(provider.binaryName)`，请先安装（安装命令：\(provider.installCommand)）。",
+                checkedAt: now
             )
         }
         let verRes = try? await ShellRunner.run(executable: path, arguments: ["--version"], timeoutSeconds: 8)
@@ -29,6 +30,22 @@ actor CLIManager {
             provider: provider, binaryPath: path, version: version,
             isInstalled: true, isAuthenticated: authed, authDetail: detail, checkedAt: now
         )
+    }
+
+    nonisolated static func installCommand(for provider: CLIProviderKind) -> String {
+        provider.installCommand
+    }
+
+    nonisolated static func terminalAppleScript(for command: String) -> String {
+        let escaped = command
+            .replacingOccurrences(of: "\\", with: "\\\\")
+            .replacingOccurrences(of: "\"", with: "\\\"")
+        return """
+        tell application "Terminal"
+            activate
+            do script "\(escaped)"
+        end tell
+        """
     }
 
     private func probeAuth(provider: CLIProviderKind, binaryPath: String) async -> (Bool, String) {
@@ -45,14 +62,18 @@ actor CLIManager {
             if hasLocalConfig {
                 return (true, "已检测到 Copilot CLI 本地配置（~/.copilot）")
             }
-            return (false, "尚未检测到登录凭据，请点击「启动官方登录」运行 copilot login")
+            return (false, "尚未检测到登录凭据，可点击「启动官方登录」运行 copilot login，或配置 BYOK Provider")
         case .claude:
             if let res = try? await ShellRunner.run(executable: binaryPath, arguments: ["auth", "status"], timeoutSeconds: 6),
                res.exitCode == 0 {
-                return (true, "已检测到 Claude Code 登录态（后续版本启用适配器）")
+                return (true, "已检测到 Claude Code 登录态")
             }
+            let hasConfigFile = FileManager.default.fileExists(atPath: "\(home)/.claude.json")
             let hasDir = FileManager.default.fileExists(atPath: "\(home)/.claude")
-            return (hasDir, hasDir ? "检测到 ~/.claude 配置目录（适配器将在第二阶段启用）" : "未登录，可点击下方按钮在终端完成 claude auth login")
+            if hasConfigFile || hasDir {
+                return (true, "已检测到本地 Claude Code 配置（~/.claude）")
+            }
+            return (false, "尚未检测到登录凭据，可点击「启动官方登录」运行 claude auth login，或配置自定义 Anthropic 兼容 Provider")
         }
     }
 
@@ -66,12 +87,16 @@ actor CLIManager {
             let bin = ShellRunner.findBinary("claude") ?? "claude"
             cmd = "\(bin) auth login"
         }
-        let script = """
-        tell application "Terminal"
-            activate
-            do script "\(cmd.replacingOccurrences(of: "\"", with: "\\\""))"
-        end tell
-        """
+        await runInTerminal(cmd)
+    }
+
+    /// Launches Terminal to run the official install command after explicit user confirmation.
+    func launchOfficialInstall(provider: CLIProviderKind) async {
+        await runInTerminal(Self.installCommand(for: provider))
+    }
+
+    private func runInTerminal(_ command: String) async {
+        let script = Self.terminalAppleScript(for: command)
         _ = try? await ShellRunner.run(executable: "/usr/bin/osascript", arguments: ["-e", script], timeoutSeconds: 10)
     }
 }

@@ -95,7 +95,7 @@ extension ChatDatabase {
 
     func listAgentConfigs(workspaceID: String) throws -> [AgentConfig] {
         let stmt = try sql.prepare("""
-        SELECT c.memberID, c.presetID, c.provider, c.model, c.systemInstruction, c.enabled, c.lastError, c.updatedAt, c.enabledMcpServers, c.disabledTools
+        SELECT c.memberID, c.presetID, c.provider, c.model, c.systemInstruction, c.enabled, c.lastError, c.updatedAt, c.enabledMcpServers, c.disabledTools, c.customProviderID
         FROM agent_configs c JOIN members m ON m.id = c.memberID WHERE m.workspaceID = ? ORDER BY m.username ASC
         """)
         defer { sqlite3_finalize(stmt) }
@@ -112,13 +112,14 @@ extension ChatDatabase {
                 enabledMcpServers: mcpServers,
                 disabledTools: disabledTools,
                 enabled: SQLValue.int64(stmt, 5) != 0, lastError: SQLValue.optText(stmt, 6),
-                updatedAt: SQLValue.parseDate(SQLValue.text(stmt, 7))
+                updatedAt: SQLValue.parseDate(SQLValue.text(stmt, 7)),
+                customProviderID: SQLValue.optText(stmt, 10)
             ))
         }
         return out
     }
 
-    func createAgent(workspaceID: String, presetID: String?, customRole: String = "", username: String, displayName: String, provider: CLIProviderKind, model: String, instruction: String) throws -> (Member, AgentConfig) {
+    func createAgent(workspaceID: String, presetID: String?, customRole: String = "", username: String, displayName: String, provider: CLIProviderKind, model: String, instruction: String, customProviderID: String? = nil) throws -> (Member, AgentConfig) {
         let preset = RolePresets.find(presetID)
         let roleText = preset?.roleLabel ?? (customRole.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "Agent" : customRole.trimmingCharacters(in: .whitespacesAndNewlines))
         let baseUser = username.trimmingCharacters(in: .whitespacesAndNewlines).lowercased().replacingOccurrences(of: "^@", with: "", options: .regularExpression)
@@ -130,17 +131,22 @@ extension ChatDatabase {
         while existing.contains(finalUser) { finalUser = "\(candidate)\(n)"; n += 1 }
         let finalName = displayName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? (preset?.defaultDisplayName ?? roleText) : displayName.trimmingCharacters(in: .whitespacesAndNewlines)
         let finalInst = instruction.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? (preset?.systemInstruction ?? "你是团队的 \(roleText)，遵循 SFMule 群聊规范，遇不清楚的地方在 Thread 内 @you 确认。") : instruction.trimmingCharacters(in: .whitespacesAndNewlines)
+        let normalizedCustomProviderID: String? = customProviderID.flatMap {
+            let trimmed = $0.trimmingCharacters(in: .whitespacesAndNewlines)
+            return trimmed.isEmpty ? nil : trimmed
+        }
         let member = Member(id: "agent-\(UUID().uuidString.lowercased())", workspaceID: workspaceID, username: finalUser, displayName: finalName, kind: .agent, role: roleText, bio: preset?.bio ?? roleText)
-        let config = AgentConfig(memberID: member.id, presetID: preset?.id ?? "custom", provider: provider, model: model.isEmpty ? AgentModelCatalog.defaultModel : model, systemInstruction: finalInst, enabled: true, lastError: nil, updatedAt: Date())
+        let config = AgentConfig(memberID: member.id, presetID: preset?.id ?? "custom", provider: provider, model: model.isEmpty ? AgentModelCatalog.defaultModel : model, systemInstruction: finalInst, enabled: true, lastError: nil, updatedAt: Date(), customProviderID: normalizedCustomProviderID)
         let mStmt = try sql.prepare("INSERT INTO members(id, workspaceID, username, displayName, kind, role, bio) VALUES (?, ?, ?, ?, 'agent', ?, ?)")
         defer { sqlite3_finalize(mStmt) }
         SQLValue.bindText(mStmt, 1, member.id); SQLValue.bindText(mStmt, 2, workspaceID); SQLValue.bindText(mStmt, 3, member.username)
         SQLValue.bindText(mStmt, 4, member.displayName); SQLValue.bindText(mStmt, 5, member.role); SQLValue.bindText(mStmt, 6, member.bio)
         guard sqlite3_step(mStmt) == SQLITE_DONE else { throw StoreError.sqlite(sql.lastError()) }
-        let cStmt = try sql.prepare("INSERT INTO agent_configs(memberID, presetID, provider, model, systemInstruction, enabled, lastError, updatedAt) VALUES (?, ?, ?, ?, ?, 1, NULL, ?)")
+        let cStmt = try sql.prepare("INSERT INTO agent_configs(memberID, presetID, provider, model, systemInstruction, enabled, lastError, updatedAt, customProviderID) VALUES (?, ?, ?, ?, ?, 1, NULL, ?, ?)")
         defer { sqlite3_finalize(cStmt) }
         SQLValue.bindText(cStmt, 1, config.memberID); SQLValue.bindText(cStmt, 2, config.presetID); SQLValue.bindText(cStmt, 3, config.provider.rawValue)
         SQLValue.bindText(cStmt, 4, config.model); SQLValue.bindText(cStmt, 5, config.systemInstruction); SQLValue.bindText(cStmt, 6, SQLValue.iso(config.updatedAt))
+        SQLValue.bindText(cStmt, 7, config.customProviderID)
         guard sqlite3_step(cStmt) == SQLITE_DONE else { throw StoreError.sqlite(sql.lastError()) }
         try paths.ensureAgentHome(workspaceID, member: member, instruction: finalInst, presetID: config.presetID)
         _ = try recordEvent(workspaceID: workspaceID, type: "agent.created", payloadJSON: SQLValue.encodeJSON(member))
@@ -151,7 +157,7 @@ extension ChatDatabase {
         guard Set(config.disabledTools).isSubset(of: Set(AgentToolCatalog.builtins.map(\.id))) else {
             throw StoreError.invalid("Agent 工具配置包含未知工具")
         }
-        let stmt = try sql.prepare("UPDATE agent_configs SET provider = ?, model = ?, systemInstruction = ?, enabled = ?, lastError = ?, updatedAt = ?, enabledMcpServers = ?, disabledTools = ? WHERE memberID = ?")
+        let stmt = try sql.prepare("UPDATE agent_configs SET provider = ?, model = ?, systemInstruction = ?, enabled = ?, lastError = ?, updatedAt = ?, enabledMcpServers = ?, disabledTools = ?, customProviderID = ? WHERE memberID = ?")
         defer { sqlite3_finalize(stmt) }
         SQLValue.bindText(stmt, 1, config.provider.rawValue); SQLValue.bindText(stmt, 2, config.model)
         SQLValue.bindText(stmt, 3, config.systemInstruction); SQLValue.bindInt64(stmt, 4, config.enabled ? 1 : 0)
@@ -159,7 +165,12 @@ extension ChatDatabase {
         let mcpJSON = String(decoding: try JSONEncoder().encode(config.enabledMcpServers), as: UTF8.self)
         let toolsJSON = String(decoding: try JSONEncoder().encode(config.disabledTools), as: UTF8.self)
         SQLValue.bindText(stmt, 7, mcpJSON); SQLValue.bindText(stmt, 8, toolsJSON)
-        SQLValue.bindText(stmt, 9, config.memberID)
+        let normalizedCustomProviderID: String? = config.customProviderID.flatMap {
+            let trimmed = $0.trimmingCharacters(in: .whitespacesAndNewlines)
+            return trimmed.isEmpty ? nil : trimmed
+        }
+        SQLValue.bindText(stmt, 9, normalizedCustomProviderID)
+        SQLValue.bindText(stmt, 10, config.memberID)
         guard sqlite3_step(stmt) == SQLITE_DONE else { throw StoreError.sqlite(sql.lastError()) }
     }
 

@@ -22,7 +22,8 @@ import Foundation
         try await localFolderWorkspace(paths)
         try await CopilotWorkbenchRegression.run(paths)
         try await EmailThreadRegression.run(paths)
-        print("PASS: Session logs, recovery, retries, usage, message links, image collection, routing, skills, local-folder workspaces, Markdown/Diff workbench, hard gates, and Email+Chat thread model")
+        try await ProviderContractRegression.run(paths)
+        print("PASS: Session logs, recovery, retries, usage, message links, image collection, routing, skills, local-folder workspaces, Markdown/Diff workbench, hard gates, Email+Chat thread model, and provider/Keychain contracts")
     }
 
     static func record(_ number: Int, session: String?, turn: String? = nil,

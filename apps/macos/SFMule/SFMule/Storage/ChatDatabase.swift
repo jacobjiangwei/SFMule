@@ -61,8 +61,24 @@ actor ChatDatabase {
           model TEXT NOT NULL DEFAULT 'auto', systemInstruction TEXT NOT NULL DEFAULT '',
           enabledMcpServers TEXT NOT NULL DEFAULT '[]',
           disabledTools TEXT NOT NULL DEFAULT '[]',
-          enabled INTEGER NOT NULL DEFAULT 1, lastError TEXT, updatedAt TEXT NOT NULL
+          enabled INTEGER NOT NULL DEFAULT 1, lastError TEXT, updatedAt TEXT NOT NULL,
+          customProviderID TEXT
         );
+        CREATE TABLE IF NOT EXISTS custom_llm_providers (
+          id TEXT PRIMARY KEY,
+          name TEXT NOT NULL,
+          preset TEXT NOT NULL DEFAULT 'custom',
+          type TEXT NOT NULL DEFAULT 'openai',
+          baseURL TEXT NOT NULL DEFAULT '',
+          wireAPI TEXT,
+          wireModel TEXT NOT NULL DEFAULT '',
+          headers TEXT NOT NULL DEFAULT '{}',
+          offline INTEGER NOT NULL DEFAULT 0,
+          isDefault INTEGER NOT NULL DEFAULT 0,
+          createdAt TEXT NOT NULL,
+          updatedAt TEXT NOT NULL
+        );
+        CREATE UNIQUE INDEX IF NOT EXISTS idx_custom_llm_providers_default ON custom_llm_providers(isDefault) WHERE isDefault = 1;
         CREATE TABLE IF NOT EXISTS messages (
           id INTEGER PRIMARY KEY AUTOINCREMENT,
           channelID TEXT NOT NULL REFERENCES channels(id) ON DELETE CASCADE,
@@ -123,6 +139,9 @@ actor ChatDatabase {
         }
         if !existingColumns.contains("disabledTools") {
             try sql.exec("ALTER TABLE agent_configs ADD COLUMN disabledTools TEXT NOT NULL DEFAULT '[]'")
+        }
+        if !existingColumns.contains("customProviderID") {
+            try sql.exec("ALTER TABLE agent_configs ADD COLUMN customProviderID TEXT")
         }
         let existingUsageColumns = try tableColumns("agent_usage")
         for (name, definition) in [("sourceKey", "TEXT"), ("creditsReported", "INTEGER NOT NULL DEFAULT 0"),

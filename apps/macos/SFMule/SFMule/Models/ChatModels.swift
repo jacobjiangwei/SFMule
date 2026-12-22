@@ -139,4 +139,17 @@ nonisolated struct CLIHealthStatus: Identifiable, Hashable, Sendable {
     var isAuthenticated: Bool
     var authDetail: String
     var checkedAt: Date
+
+    var installCommand: String { provider.installCommand }
+    var loginCommand: String { provider.loginCommand }
+    var docsURLString: String { provider.docsURLString }
+
+    /// Returns true if this CLI is installed and either natively authenticated or backed by a valid BYOK profile.
+    func isReady(with customProvider: CustomLLMProviderConfig?, hasAPIKey: Bool) -> Bool {
+        guard isInstalled else { return false }
+        if isAuthenticated { return true }
+        guard let customProvider, customProvider.hasValidEndpoint() else { return false }
+        if customProvider.offline || !customProvider.preset.requiresAPIKey { return true }
+        return hasAPIKey
+    }
 }

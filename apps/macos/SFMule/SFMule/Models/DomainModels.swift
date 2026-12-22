@@ -14,7 +14,231 @@ nonisolated enum CLIProviderKind: String, Codable, CaseIterable, Identifiable, S
     }
 
     var binaryName: String { rawValue }
-    var isSupportedInV1: Bool { self == .copilot }
+    var isSupportedInV1: Bool { true }
+    var supportsCustomProvider: Bool { true }
+
+    var installCommand: String {
+        switch self {
+        case .copilot: return "brew install --cask copilot-cli"
+        case .claude: return "curl -fsSL https://claude.ai/install.sh | bash"
+        }
+    }
+
+    var loginCommand: String {
+        switch self {
+        case .copilot: return "copilot login --web-flow"
+        case .claude: return "claude auth login"
+        }
+    }
+
+    var docsURLString: String {
+        switch self {
+        case .copilot: return "https://docs.github.com/en/copilot/how-tos/copilot-cli"
+        case .claude: return "https://docs.anthropic.com/en/docs/claude-code/overview"
+        }
+    }
+}
+
+nonisolated enum CustomLLMProviderPreset: String, Codable, CaseIterable, Identifiable, Sendable {
+    case deepseek
+    case openrouter
+    case ollama
+    case openai
+    case anthropic
+    case azure
+    case google
+    case custom
+
+    var id: String { rawValue }
+
+    var displayName: String {
+        switch self {
+        case .deepseek: return "DeepSeek"
+        case .openrouter: return "OpenRouter"
+        case .ollama: return "Ollama（本地）"
+        case .openai: return "OpenAI"
+        case .anthropic: return "Anthropic"
+        case .azure: return "Azure OpenAI"
+        case .google: return "Google Gemini"
+        case .custom: return "自定义（Custom）"
+        }
+    }
+
+    var defaultType: CustomLLMProviderType {
+        switch self {
+        case .deepseek, .openrouter, .ollama, .openai, .custom: return .openai
+        case .anthropic: return .anthropic
+        case .azure: return .azure
+        case .google: return .google
+        }
+    }
+
+    var defaultBaseURL: String {
+        switch self {
+        case .deepseek: return "https://api.deepseek.com/v1"
+        case .openrouter: return "https://openrouter.ai/api/v1"
+        case .ollama: return "http://127.0.0.1:11434/v1"
+        case .openai: return "https://api.openai.com/v1"
+        case .anthropic: return "https://api.anthropic.com"
+        case .azure: return ""
+        case .google: return "https://generativelanguage.googleapis.com"
+        case .custom: return ""
+        }
+    }
+
+    var defaultWireAPI: CustomLLMWireAPI? {
+        switch self {
+        case .deepseek, .openrouter, .ollama, .openai: return .completions
+        case .anthropic, .azure, .google, .custom: return nil
+        }
+    }
+
+    var defaultWireModel: String {
+        switch self {
+        case .deepseek: return "deepseek-chat"
+        case .openrouter: return "anthropic/claude-sonnet-4"
+        case .ollama: return "qwen2.5-coder:14b"
+        case .openai: return "gpt-4.1"
+        case .anthropic: return "claude-sonnet-4-20250514"
+        case .azure: return ""
+        case .google: return "gemini-2.5-pro"
+        case .custom: return ""
+        }
+    }
+
+    var defaultOffline: Bool { self == .ollama }
+    var requiresAPIKey: Bool { self != .ollama }
+
+    func makeDefaultConfig(
+        id: String = "provider-\(UUID().uuidString.lowercased())",
+        name: String? = nil,
+        isDefault: Bool = false,
+        now: Date = Date()
+    ) -> CustomLLMProviderConfig {
+        CustomLLMProviderConfig(
+            id: id,
+            name: name ?? displayName,
+            preset: self,
+            type: defaultType,
+            baseURL: defaultBaseURL,
+            wireAPI: defaultWireAPI,
+            wireModel: defaultWireModel,
+            headers: [:],
+            offline: defaultOffline,
+            isDefault: isDefault,
+            createdAt: now,
+            updatedAt: now
+        )
+    }
+}
+
+nonisolated enum CustomLLMProviderType: String, Codable, CaseIterable, Identifiable, Sendable {
+    case openai
+    case anthropic
+    case azure
+    case google
+
+    var id: String { rawValue }
+
+    var displayName: String {
+        switch self {
+        case .openai: return "OpenAI Compatible"
+        case .anthropic: return "Anthropic"
+        case .azure: return "Azure OpenAI"
+        case .google: return "Google Gemini"
+        }
+    }
+}
+
+nonisolated enum CustomLLMWireAPI: String, Codable, CaseIterable, Identifiable, Sendable {
+    case completions
+    case responses
+
+    var id: String { rawValue }
+}
+
+nonisolated struct CustomLLMProviderConfig: Identifiable, Codable, Hashable, Sendable {
+    /// Sentinel value for `AgentConfig.customProviderID` to force native CLI auth even when a global default custom provider exists.
+    static let nativeSentinel = "__native__"
+
+    let id: String
+    var name: String
+    var preset: CustomLLMProviderPreset
+    var type: CustomLLMProviderType
+    var baseURL: String
+    var wireAPI: CustomLLMWireAPI?
+    var wireModel: String
+    var headers: [String: String]
+    var offline: Bool
+    var isDefault: Bool
+    var createdAt: Date
+    var updatedAt: Date
+
+    init(
+        id: String = "provider-\(UUID().uuidString.lowercased())",
+        name: String,
+        preset: CustomLLMProviderPreset = .custom,
+        type: CustomLLMProviderType? = nil,
+        baseURL: String? = nil,
+        wireAPI: CustomLLMWireAPI? = nil,
+        wireModel: String? = nil,
+        headers: [String: String] = [:],
+        offline: Bool? = nil,
+        isDefault: Bool = false,
+        createdAt: Date = Date(),
+        updatedAt: Date = Date()
+    ) {
+        self.id = id
+        self.name = name
+        self.preset = preset
+        self.type = type ?? preset.defaultType
+        self.baseURL = baseURL ?? preset.defaultBaseURL
+        self.wireAPI = wireAPI ?? preset.defaultWireAPI
+        self.wireModel = wireModel ?? preset.defaultWireModel
+        self.headers = headers
+        self.offline = offline ?? preset.defaultOffline
+        self.isDefault = isDefault
+        self.createdAt = createdAt
+        self.updatedAt = updatedAt
+    }
+
+    var trimmedBaseURL: String {
+        baseURL.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    var trimmedWireModel: String {
+        wireModel.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    func hasValidEndpoint() -> Bool {
+        let raw = trimmedBaseURL
+        guard !raw.isEmpty,
+              let url = URL(string: raw),
+              let scheme = url.scheme?.lowercased(),
+              scheme == "http" || scheme == "https",
+              let host = url.host, !host.isEmpty else {
+            return false
+        }
+        return true
+    }
+}
+
+/// Runtime-only resolved BYOK bundle combining persisted metadata and the Keychain secret.
+/// Intentionally not `Codable` and redacts `apiKey` in string descriptions.
+nonisolated struct ResolvedCustomLLMProvider: Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    let config: CustomLLMProviderConfig
+    let apiKey: String?
+
+    var hasAPIKey: Bool {
+        guard let apiKey else { return false }
+        return !apiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    var description: String {
+        "ResolvedCustomLLMProvider(id: \(config.id), preset: \(config.preset.rawValue), type: \(config.type.rawValue), baseURL: \(config.trimmedBaseURL), apiKey: \(hasAPIKey ? "<redacted>" : "nil"))"
+    }
+
+    var debugDescription: String { description }
 }
 
 nonisolated enum PermissionMode: String, Codable, CaseIterable, Identifiable, Sendable {
@@ -142,6 +366,7 @@ nonisolated struct AgentConfig: Identifiable, Codable, Hashable, Sendable {
     var enabled: Bool
     var lastError: String?
     var updatedAt: Date
+    var customProviderID: String? = nil
 }
 
 nonisolated enum AgentToolCatalog {

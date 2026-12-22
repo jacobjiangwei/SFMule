@@ -16,7 +16,7 @@ swiftc -parse-as-library -swift-version 6 -target "$arch-apple-macos26.0" \
   -I "$products" -I "$derived/SourcePackages/checkouts/Yams/Sources/CYaml/include" \
   "$project/Tests/AgentSessionRegression.swift" "$project/Tests/AgentUsageRegression.swift" \
   "$project/Tests/MessageInteractionRegression.swift" "$project/Tests/CopilotWorkbenchRegression.swift" \
-  "$project/Tests/EmailThreadRegression.swift" "${args[@]}" \
+  "$project/Tests/EmailThreadRegression.swift" "$project/Tests/ProviderContractRegression.swift" "${args[@]}" \
   "$products/Yams.o" "$products/CYaml.o" "$products/MermaidLayout.o" "$products/MermaidRender.o" \
   -lsqlite3 -o "$derived/agent-session-regression"
 fixture="$(mktemp -d "${TMPDIR:-/tmp/}sfmule-session-fixture.XXXXXX")"
