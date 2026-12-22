@@ -57,15 +57,15 @@ struct AgentUsagePanelView: View {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 10)], spacing: 10) {
                 statCard("Input Tokens", UsageFormat.reportedTokens(summary.inputTokens, summary), nil, .cyan)
                 statCard("Output Tokens", UsageFormat.reportedTokens(summary.outputTokens, summary), nil, .purple)
-                statCard("Cache Read", UsageFormat.reportedTokens(summary.cacheReadTokens, summary), "命中率 \(cacheHitRate)", .mint)
-                statCard("AI Credits", UsageFormat.reportedCredits(summary), "调用 \(UsageFormat.reportedCalls(summary)) 次", .orange)
+                statCard("Cache Read", UsageFormat.reportedTokens(summary.cacheReadTokens, summary), String(localized: "Hit rate: \(cacheHitRate)"), .mint)
+                statCard("AI Credits", UsageFormat.reportedCredits(summary), String(localized: "Calls: \(UsageFormat.reportedCalls(summary))"), .orange)
             }
 
-            Text("— 表示未上报，≥ 表示仅含已知用量。AI Credits 不等于 Premium Requests。")
+            Text("— means not reported; ≥ includes only known usage. AI Credits and Premium Requests are different measures.")
                 .font(InterfaceTypography.secondary).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             HStack {
-                Button("补录 CLI 用量…") { chooseHistory() }.disabled(restoring)
+                Button("Import CLI usage…") { chooseHistory() }.disabled(restoring)
                 if restoring { ProgressView().controlSize(.small) }
             }
             if let restoreMessage {
@@ -74,20 +74,20 @@ struct AgentUsagePanelView: View {
             if let loadingError { Text(loadingError).font(InterfaceTypography.secondary).foregroundStyle(.red) }
 
             if records.isEmpty && loadingError == nil {
-                Text("尚未收到模型用量。使用工具不代表 CLI 已上报用量。旧会话可单独补录。")
+                Text("No model usage reported yet. Using a tool does not mean the CLI reported usage. You can import older sessions separately.")
                     .font(.callout).foregroundStyle(.secondary).padding(.vertical, 24)
             } else {
                 ScrollView([.vertical, .horizontal]) {
                     LazyVStack(spacing: 4) {
                         HStack {
-                            Text("时间").frame(width: 130, alignment: .leading)
-                            Text("模型").frame(width: 160, alignment: .leading)
+                            Text("Time").frame(width: 130, alignment: .leading)
+                            Text("Model").frame(width: 160, alignment: .leading)
                             Text("Thread").frame(width: 65, alignment: .leading)
                             Text("Input").frame(width: 72, alignment: .trailing)
                             Text("Output").frame(width: 72, alignment: .trailing)
                             Text("Cache").frame(width: 72, alignment: .trailing)
                             Text("Credits").frame(width: 80, alignment: .trailing)
-                            Text("耗时").frame(width: 56, alignment: .trailing)
+                            Text("Duration").frame(width: 56, alignment: .trailing)
                         }
                         .font(InterfaceTypography.metadata.weight(.semibold)).foregroundStyle(.secondary)
                         .padding(.horizontal, 10).padding(.vertical, 6)
@@ -121,13 +121,13 @@ struct AgentUsagePanelView: View {
                 records = loaded
                 loadingError = nil
             } catch {
-                if !Task.isCancelled { loadingError = "读取用量明细失败：\(error.localizedDescription)" }
+                if !Task.isCancelled { loadingError = String(localized: "Could not read usage details: \(error.localizedDescription)") }
             }
         }
     }
 
     private func chooseHistory() {
-        guard let directory = CLIHistoryPicker.choose(message: "选择已结束的 CLI Session 目录，仅补录当前 Agent 的用量；不会导入聊天或运行会话。") else { return }
+        guard let directory = CLIHistoryPicker.choose(message: String(localized: "Choose a completed CLI session folder to import usage for this agent only. Chats are not imported and sessions are not run.")) else { return }
         restoring = true
         restoreMessage = nil
         Task {
@@ -138,11 +138,11 @@ struct AgentUsagePanelView: View {
                 let count = try await store.db.recordUsage(workspaceID: workspaceID, agentID: agentID,
                                                            threadID: root.id, samples: samples, restoring: true)
                 restoreFailed = false
-                restoreMessage = samples.isEmpty ? "这个 Session 没有可补录的逐次调用用量。"
-                    : count == 0 ? "这个 Session 的已上报用量已记录。" : "已补录 \(count) 次模型调用。"
+                restoreMessage = samples.isEmpty ? String(localized: "This session has no per-call usage to import.")
+                    : count == 0 ? String(localized: "This session’s reported usage is already recorded.") : String(localized: "Model calls imported: \(count).")
             } catch {
                 restoreFailed = true
-                restoreMessage = "补录失败：\(error.localizedDescription)"
+                restoreMessage = String(localized: "Usage import failed: \(error.localizedDescription)")
             }
         }
     }

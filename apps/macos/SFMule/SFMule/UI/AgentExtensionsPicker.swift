@@ -27,8 +27,8 @@ struct AgentExtensionsPicker: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Skill 与 Plugin · 当前 Agent 独立安装").font(.callout.bold())
-            Text("内置角色 Skill 将自动写入此 Agent 的独立目录。外部扩展可能包含指令、工具或可执行钩子；安装前请核对来源。")
+            Text("Skills and plugins for this agent").font(.callout.bold())
+            Text("Built-in role skills go in this agent’s own folder. External extensions may contain instructions, tools, or executable hooks. Verify the source before installing.")
                 .font(InterfaceTypography.secondary).foregroundStyle(.secondary)
             if agentID != nil {
                 ForEach(skills) { skill in
@@ -37,7 +37,7 @@ struct AgentExtensionsPicker: View {
                         Spacer()
                         if !RolePresets.coreSkills.contains(skill.name),
                            !RolePresets.all.contains(where: { "role-\($0.id)" == skill.name }) {
-                            Button("删除") { removingSkill = skill }.disabled(busy)
+                            Button("Delete") { removingSkill = skill }.disabled(busy)
                         }
                     }
                 }
@@ -45,14 +45,14 @@ struct AgentExtensionsPicker: View {
                     HStack {
                         Text(plugin.name).font(.caption.monospaced())
                         Spacer()
-                        Button("卸载") { removingPlugin = plugin }.disabled(busy)
+                        Button("Uninstall") { removingPlugin = plugin }.disabled(busy)
                     }
                 }
             }
             HStack {
-                TextField("搜索官方 awesome-copilot Plugin", text: $query)
+                TextField("Search official awesome-copilot plugins", text: $query)
                     .textFieldStyle(.roundedBorder)
-                Button("搜索") { Task { await search() } }.disabled(searching)
+                Button("Search") { Task { await search() } }.disabled(searching)
             }
             if let searchError { Text(searchError).font(.caption).foregroundStyle(.secondary) }
             if !catalog.isEmpty {
@@ -66,12 +66,12 @@ struct AgentExtensionsPicker: View {
                                 }
                                 Spacer()
                                 if agentID == nil {
-                                    Toggle("选择", isOn: Binding(
+                                    Toggle("Select", isOn: Binding(
                                         get: { selectedPlugins.contains(plugin.id) },
                                         set: { on in if on { selectedPlugins.insert(plugin.id) } else { selectedPlugins.remove(plugin.id) } }
                                     )).labelsHidden()
                                 } else {
-                                    Button(installed.contains(where: { $0.name == plugin.id }) ? "已安装" : "安装") {
+                                    Button(installed.contains(where: { $0.name == plugin.id }) ? "Installed" : "Install") {
                                         pendingPlugin = plugin
                                     }
                                     .disabled(busy || installed.contains(where: { $0.name == plugin.id }))
@@ -82,29 +82,29 @@ struct AgentExtensionsPicker: View {
                 }.frame(maxHeight: 160)
             }
             HStack {
-                Text("导入 Skill").font(.caption.weight(.semibold))
+                Text("Import skill").font(.caption.weight(.semibold))
                 Spacer()
-                Button("从 GitHub 仓库…") { showGitHubSkills = true }.disabled(busy)
+                Button("From GitHub repository…") { showGitHubSkills = true }.disabled(busy)
             }
             if let repositorySkills, !repositorySkills.wrappedValue.isEmpty {
                 HStack {
-                    Text("已选 \(repositorySkills.wrappedValue.map(\.name).joined(separator: "、"))")
+                    Text("Selected: \(repositorySkills.wrappedValue.map(\.name).joined(separator: ", "))")
                         .font(.caption).lineLimit(2)
                     Spacer()
-                    Button("移除选择") { repositorySkills.wrappedValue = [] }
+                    Button("Clear selection") { repositorySkills.wrappedValue = [] }
                 }
             }
             HStack {
-                TextField("HTTPS SKILL.md 地址或本地 Skill 文件/目录", text: $skillSource)
+                TextField("HTTPS URL for SKILL.md or a local skill file or folder", text: $skillSource)
                     .textFieldStyle(.roundedBorder)
-                Button("选本地…") {
+                Button("Choose local file…") {
                     let panel = NSOpenPanel()
                     panel.canChooseFiles = true
                     panel.canChooseDirectories = true
                     if panel.runModal() == .OK { skillSource = panel.url?.path ?? "" }
                 }
                 if agentID != nil {
-                    Button("导入 Skill") { confirmSkill = true }
+                    Button("Import skill") { confirmSkill = true }
                         .disabled(busy || skillSource.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
             }
@@ -119,7 +119,7 @@ struct AgentExtensionsPicker: View {
                 } else {
                     guard let targetWorkspaceID, targetWorkspaceID == workspaceID, let agentID,
                           store.agentConfigs.contains(where: { $0.memberID == agentID }) else {
-                        throw StoreError.invalid("当前 Agent 或工作区已改变，请重新打开配置")
+                        throw StoreError.invalid(String(localized: "The agent or workspace changed. Reopen configuration."))
                     }
                     try store.beginWorkspaceConfiguration(targetWorkspaceID)
                     defer { store.endWorkspaceConfiguration(targetWorkspaceID) }
@@ -128,31 +128,31 @@ struct AgentExtensionsPicker: View {
                 }
             }
         }
-        .confirmationDialog("安装来自 \(pendingPlugin?.marketplace ?? "") 的 \(pendingPlugin?.name ?? "")？仅此 Agent 加载；插件可能包含工具和钩子。", isPresented: Binding(
+        .confirmationDialog("Install the plugin from \(pendingPlugin?.marketplace ?? "") named \(pendingPlugin?.name ?? "")? It applies only to this agent and may contain tools and hooks.", isPresented: Binding(
             get: { pendingPlugin != nil }, set: { if !$0 { pendingPlugin = nil } }
         )) {
-            Button("确认安装") {
+            Button("Confirm install") {
                 guard let plugin = pendingPlugin else { return }
                 pendingPlugin = nil
                 Task { await install(plugin) }
             }
         }
-        .confirmationDialog("导入外部 Skill？请先核对来源与 SKILL.md 中的指令。仅此 Agent 加载。", isPresented: $confirmSkill) {
-            Button("确认导入") { Task { await importSkill() } }
+        .confirmationDialog("Import an external skill? Verify the source and instructions in SKILL.md first. It applies only to this agent.", isPresented: $confirmSkill) {
+            Button("Confirm import") { Task { await importSkill() } }
         }
-        .confirmationDialog("卸载 \(removingPlugin?.name ?? "")？仅从当前 Agent 移除。", isPresented: Binding(
+        .confirmationDialog("Uninstall \(removingPlugin?.name ?? "") from this agent only?", isPresented: Binding(
             get: { removingPlugin != nil }, set: { if !$0 { removingPlugin = nil } }
         )) {
-            Button("卸载", role: .destructive) {
+            Button("Uninstall", role: .destructive) {
                 guard let plugin = removingPlugin else { return }
                 removingPlugin = nil
                 Task { await uninstall(plugin) }
             }
         }
-        .confirmationDialog("删除 \(removingSkill?.name ?? "")？仅从当前 Agent 移除。", isPresented: Binding(
+        .confirmationDialog("Delete \(removingSkill?.name ?? "") from this agent only?", isPresented: Binding(
             get: { removingSkill != nil }, set: { if !$0 { removingSkill = nil } }
         )) {
-            Button("删除", role: .destructive) {
+            Button("Delete", role: .destructive) {
                 guard let skill = removingSkill, let workspaceID, let agentID else { return }
                 removingSkill = nil
                 do {
@@ -167,7 +167,7 @@ struct AgentExtensionsPicker: View {
         searching = true
         defer { searching = false }
         do { catalog = try await manager.browsePlugins(query: query); searchError = nil }
-        catch { searchError = "Plugin 目录无法读取：\(error.localizedDescription)" }
+        catch { searchError = String(localized: "Could not load the plugin catalog: \(error.localizedDescription)") }
     }
 
     private func refresh() {

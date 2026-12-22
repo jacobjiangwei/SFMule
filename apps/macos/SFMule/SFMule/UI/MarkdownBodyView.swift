@@ -155,10 +155,10 @@ struct MarkdownBodyView: View {
         case .mermaid(let source):
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
-                    Label("Mermaid 架构图", systemImage: "point.3.connected.trianglepath.dotted")
+                    Label("Mermaid diagram", systemImage: "point.3.connected.trianglepath.dotted")
                         .font(.caption.weight(.semibold))
                     Spacer()
-                    Button("复制源码") {
+                    Button("Copy source") {
                         onControlInteraction?()
                         NSPasteboard.general.clearContents()
                         NSPasteboard.general.setString(source, forType: .string)
@@ -182,7 +182,7 @@ struct MarkdownBodyView: View {
         let base = Text(MarkdownInlineFormatter.attributed(raw, selfMention: selfMention, otherMentions: otherMentions))
             .textSelection(.enabled)
         if let onCopyLink {
-            base.contextMenu { Button("复制消息链接", action: onCopyLink) }
+            base.contextMenu { Button("Copy message link", action: onCopyLink) }
         } else {
             base
         }

@@ -25,8 +25,8 @@ nonisolated enum PermissionMode: String, Codable, CaseIterable, Identifiable, Se
 
     var title: String {
         switch self {
-        case .confirm: return "安全确认模式（推荐）"
-        case .allowAll: return "全放行模式（Allow All）"
+        case .confirm: return String(localized: "Ask before running (recommended)")
+        case .allowAll: return String(localized: "Allow all")
         }
     }
 }
@@ -52,8 +52,8 @@ nonisolated enum WorkspaceMode: String, Codable, CaseIterable, Identifiable, Sen
 
     var title: String {
         switch self {
-        case .gitWorktree: return "Git 仓库（Clone + Worktree）"
-        case .localFolder: return "本地目录（单目录无 Worktree）"
+        case .gitWorktree: return String(localized: "Git repository (clone + worktrees)")
+        case .localFolder: return String(localized: "Local folder (no worktrees)")
         }
     }
 }
@@ -146,8 +146,8 @@ nonisolated struct AgentConfig: Identifiable, Codable, Hashable, Sendable {
 
 nonisolated enum AgentToolCatalog {
     static let builtins: [(id: String, label: String)] = [
-        ("view", "读取文件"), ("edit", "编辑文件"), ("create", "创建文件"),
-        ("glob", "查找文件"), ("grep", "搜索内容"), ("bash", "运行命令"), ("skill", "调用 Skill"),
+        ("view", String(localized: "Read files")), ("edit", String(localized: "Edit files")), ("create", String(localized: "Create files")),
+        ("glob", String(localized: "Find files")), ("grep", String(localized: "Search content")), ("bash", String(localized: "Run commands")), ("skill", String(localized: "Use skills")),
     ]
 }
 
@@ -161,17 +161,17 @@ nonisolated enum AgentModelCatalog {
     static let customSentinel = "__custom__"
 
     static let copilotOptions: [AgentModelOption] = [
-        AgentModelOption(id: "gemini-4-neon", label: "Gemini 4 Neon（默认 · 强推理/架构编码）"),
-        AgentModelOption(id: "gemini-4-hydrogen", label: "Gemini 4 Hydrogen（均衡推理）"),
-        AgentModelOption(id: "gemini-4-carbon", label: "Gemini 4 Carbon（高性价比）"),
-        AgentModelOption(id: "gemini-4-argon", label: "Gemini 4 Argon（轻量省成本 · 适合协调/PM/汇总）"),
-        AgentModelOption(id: "mai-code-2-flash", label: "MAI Code 2 Flash（极速轻量 · 适合简单任务）"),
-        AgentModelOption(id: "mai-code-2", label: "MAI Code 2（代码专项）"),
+        AgentModelOption(id: "gemini-4-neon", label: String(localized: "Gemini 4 Neon (default · reasoning and architecture)")),
+        AgentModelOption(id: "gemini-4-hydrogen", label: String(localized: "Gemini 4 Hydrogen (balanced reasoning)")),
+        AgentModelOption(id: "gemini-4-carbon", label: String(localized: "Gemini 4 Carbon (cost-efficient)")),
+        AgentModelOption(id: "gemini-4-argon", label: String(localized: "Gemini 4 Argon (lightweight · planning and summaries)")),
+        AgentModelOption(id: "mai-code-2-flash", label: String(localized: "MAI Code 2 Flash (fast · simple tasks)")),
+        AgentModelOption(id: "mai-code-2", label: String(localized: "MAI Code 2 (coding)")),
         AgentModelOption(id: "grok-4.7", label: "Grok 4.7"),
         AgentModelOption(id: "gpt-6.2-sol", label: "GPT-6.2 Sol"),
         AgentModelOption(id: "gpt-6.1-sol", label: "GPT-6.1 Sol"),
         AgentModelOption(id: "gpt-5.3-codex", label: "GPT-5.3-Codex"),
-        AgentModelOption(id: "auto", label: "Auto（由 Copilot 自动选择）"),
+        AgentModelOption(id: "auto", label: String(localized: "Auto (Copilot selects the model)")),
     ]
 
     static func contains(_ id: String) -> Bool {
@@ -181,7 +181,7 @@ nonisolated enum AgentModelCatalog {
 
 nonisolated struct AgentLiveState: Hashable, Sendable {
     var status: AgentRunStatus = .offline
-    var activity: String = "未启动"
+    var activity: String = String(localized: "Not started")
     var activeThreads: Int = 0
     var activePID: Int32?
     var lastError: String?

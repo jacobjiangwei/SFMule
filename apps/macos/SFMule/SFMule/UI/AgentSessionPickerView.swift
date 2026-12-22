@@ -16,7 +16,7 @@ enum CLIHistoryPicker {
         -> (source: CLIHistorySource, root: ChatMessage) {
         guard let workspace = store.workspaces.first(where: { $0.id == workspaceID }),
               let agent = store.agents.first(where: { $0.id == agentID && $0.workspaceID == workspaceID }) else {
-            throw StoreError.invalid("当前工作区或 Agent 不存在")
+            throw StoreError.invalid(String(localized: "Workspace or agent not found"))
         }
         let source = try await store.logStore.inspectCLIHistory(
             directory: directory, workspaceName: workspace.name, username: agent.username,
@@ -25,7 +25,7 @@ enum CLIHistoryPicker {
         )
         let root = try await store.db.getMessage(id: source.threadID)
         guard root.threadID == nil, try await store.db.channelWorkspaceID(root.channelID) == workspaceID else {
-            throw StoreError.invalid("CLI 历史引用的 Thread 不属于当前工作区")
+            throw StoreError.invalid(String(localized: "The CLI history references a thread outside this workspace."))
         }
         return (source, root)
     }
@@ -48,24 +48,24 @@ struct AgentFileLogView: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Picker("Session", selection: $selection) {
-                    if hasLegacyLog || sessions.isEmpty { Text(hasLegacyLog ? "旧版混合日志" : "尚无 Session").tag(String?.none) }
+                    if hasLegacyLog || sessions.isEmpty { Text(hasLegacyLog ? "Legacy shared log" : "No sessions yet").tag(String?.none) }
                     ForEach(sessions) { session in
-                        Text("Thread #\(session.threadID) · \(session.runtimeSessionID.map { String($0.prefix(8)) } ?? "未建立 CLI 会话") · \(session.status.label)")
+                        Text("Thread #\(session.threadID) · \(session.runtimeSessionID.map { String($0.prefix(8)) } ?? String(localized: "No CLI session")) · \(session.status.label)")
                             .tag(Optional(session.id))
                     }
                 }
                 .frame(maxWidth: .infinity)
-                Button("刷新") { Task { await refresh() } }.fixedSize()
+                Button("Refresh") { Task { await refresh() } }.fixedSize()
             }
             HStack {
-                Button("恢复 CLI 历史…") { chooseHistory() }.disabled(recovering)
+                Button("Restore CLI history…") { chooseHistory() }.disabled(recovering)
                 if recovering { ProgressView().controlSize(.small) }
                 Spacer(minLength: 0)
             }
             if let selectedSession {
                 Text(selectedSession.title).font(InterfaceTypography.secondary.weight(.medium)).lineLimit(2)
                     .help(selectedSession.title)
-                Text("Session：\(selectedSession.runtimeSessionID ?? "尚未取得 CLI 会话 ID")")
+                Text("Session: \(selectedSession.runtimeSessionID ?? String(localized: "no CLI session ID yet"))")
                     .font(InterfaceTypography.code).foregroundStyle(.secondary).textSelection(.enabled)
                 Text("\(selectedSession.createdAt.formatted(date: .abbreviated, time: .standard)) → \(selectedSession.updatedAt.formatted(date: .abbreviated, time: .standard)) · \(selectedSession.status.label)")
                     .font(InterfaceTypography.metadata).foregroundStyle(.secondary)
@@ -73,7 +73,7 @@ struct AgentFileLogView: View {
                     Text(error).font(InterfaceTypography.secondary).foregroundStyle(.red).lineLimit(3).help(error)
                 }
             } else {
-                Text(hasLegacyLog ? "旧版日志未记录 Session 归属，单独保留，不与新 Session 混合。" : "Agent 开始处理话题后，会在此记录独立的 Session 和日志。")
+                Text(hasLegacyLog ? "Legacy logs do not identify their sessions and are kept separate." : "Agent sessions and logs appear here when the agent starts work on a thread.")
                     .font(InterfaceTypography.secondary).foregroundStyle(.secondary)
             }
             if let errorMessage { Text(errorMessage).font(.caption).foregroundStyle(.red) }
@@ -106,11 +106,11 @@ struct AgentFileLogView: View {
                 initialized = true
             }
             errorMessage = nil
-        } catch { errorMessage = "Session 列表读取失败：\(error.localizedDescription)" }
+        } catch { errorMessage = String(localized: "Could not load sessions: \(error.localizedDescription)") }
     }
 
     private func chooseHistory() {
-        guard let directory = CLIHistoryPicker.choose(message: "选择 Session 目录。将核实工作区、Agent 和 Thread，只复制日志，不修改或运行原会话。") else { return }
+        guard let directory = CLIHistoryPicker.choose(message: String(localized: "Choose a session folder. SFMule verifies the workspace, agent, and thread and only copies the logs.")) else { return }
         recovering = true
         Task {
             defer { recovering = false }
@@ -121,7 +121,7 @@ struct AgentFileLogView: View {
                 await refresh()
                 selection = recovered.id
                 initialized = true
-            } catch { errorMessage = "恢复失败：\(error.localizedDescription)" }
+            } catch { errorMessage = String(localized: "Restore failed: \(error.localizedDescription)") }
         }
     }
 }

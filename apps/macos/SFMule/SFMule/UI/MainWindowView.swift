@@ -17,7 +17,7 @@ struct MainWindowView: View {
             if !store.hasBootstrapped {
                 VStack(spacing: 10) {
                     ProgressView()
-                    Text("正在启动 SFMule…").font(.callout).foregroundStyle(.secondary)
+                    Text("Starting SFMule…").font(.callout).foregroundStyle(.secondary)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(Color(red: 0.10, green: 0.11, blue: 0.13))
@@ -112,7 +112,7 @@ struct MainWindowView: View {
                 HStack(spacing: 8) {
                     Image(systemName: "info.circle.fill")
                     Text(banner).font(.callout).lineLimit(2)
-                    Button("关闭") { store.statusBanner = nil }.buttonStyle(.borderless)
+                    Button("Close") { store.statusBanner = nil }.buttonStyle(.borderless)
                 }
                 .padding(.horizontal, 14).padding(.vertical, 8)
                 .background(.ultraThinMaterial, in: Capsule())
@@ -121,7 +121,6 @@ struct MainWindowView: View {
         }
     }
 
-    // D-056: Single left column — Workspace switcher on top, followed by 聊天, @我的, Agents, and Settings.
     private var navRail: some View {
         VStack(spacing: 14) {
             Menu {
@@ -137,7 +136,7 @@ struct MainWindowView: View {
                     store.forceOnboardingFromStep1 = false
                     store.showCreateWorkspace = true
                 } label: {
-                    Label("新建工作区…", systemImage: "plus.square")
+                    Label("New workspace…", systemImage: "plus.square")
                 }
             } label: {
                 ZStack {
@@ -150,41 +149,41 @@ struct MainWindowView: View {
                 }
             }
             .menuStyle(.borderlessButton)
-            .help("切换或新建 Workspace")
+            .help("Switch or create a workspace")
 
-            railButton(tab: .chat, icon: "number", title: "话题", badge: store.unreadMentionThreadCount > 0 ? store.unreadMentionThreadCount : store.unreadThreadCount)
-            railButton(tab: .agents, icon: "cpu", title: "Agents", badge: 0)
+            railButton(tab: .chat, icon: "number", title: String(localized: "Threads"), badge: store.unreadMentionThreadCount > 0 ? store.unreadMentionThreadCount : store.unreadThreadCount)
+            railButton(tab: .agents, icon: "cpu", title: String(localized: "Agents"), badge: 0)
 
             Spacer()
 
             Circle()
                 .fill(store.serverPort > 0 ? Color.green : Color.orange)
                 .frame(width: 8, height: 8)
-                .help(store.serverPort > 0 ? "本机 HTTP MCP 服务已运行：127.0.0.1:\(store.serverPort)/mcp" : "本机 MCP 服务启动中")
+                .help(store.serverPort > 0 ? "Local MCP service: 127.0.0.1:\(store.serverPort)/mcp" : "Starting the local MCP service")
 
             Button { store.showAppLogs = true } label: {
                 VStack(spacing: 3) {
                     Image(systemName: "terminal").font(.system(size: 15))
-                    Text("日志").font(InterfaceTypography.metadata)
+                    Text("Logs").font(InterfaceTypography.metadata)
                 }
                 .foregroundStyle(.white.opacity(0.8))
                 .frame(width: 60, height: 44)
             }
             .buttonStyle(InteractiveRowStyle(cornerRadius: 10))
             .frame(width: 60)
-            .help("查看 SFMule App 运行日志 (logs/app.jsonl)")
+            .help("View SFMule logs (logs/app.jsonl)")
 
             SettingsLink {
                 VStack(spacing: 3) {
                     Image(systemName: "gearshape.fill").font(.system(size: 16))
-                    Text("设置").font(InterfaceTypography.metadata)
+                    Text("Settings").font(InterfaceTypography.metadata)
                 }
                 .foregroundStyle(.white.opacity(0.8))
                 .frame(width: 60, height: 44)
             }
             .buttonStyle(InteractiveRowStyle(cornerRadius: 10))
             .frame(width: 60)
-            .help("设置 CLI 登录与权限 (⌘,)")
+            .help("Configure CLI sign-in and permissions (⌘,)")
         }
         .padding(.vertical, 14)
         .frame(width: MainWindowSplitLayout.railWidth)
@@ -245,12 +244,12 @@ struct MainWindowView: View {
                 Button {
                     Task { await store.openThreadMarkdownInFinder(threadID: root.id) }
                 } label: {
-                    Label("原文 .md", systemImage: "doc.text")
+                    Label("Thread .md", systemImage: "doc.text")
                         .font(InterfaceTypography.secondary)
                 }
-                .buttonStyle(.borderless).help("在 Finder 中查看共享线程只读 Markdown 文件 (T-\(root.id).md)")
+                .buttonStyle(.borderless).help("Reveal the shared, read-only thread Markdown in Finder (T-\(root.id).md)")
                 Button { store.startNewThread() } label: {
-                    Label("新话题", systemImage: "square.and.pencil")
+                    Label("New thread", systemImage: "square.and.pencil")
                         .font(InterfaceTypography.secondary)
                 }
                 .buttonStyle(.bordered).controlSize(.small)
@@ -258,11 +257,11 @@ struct MainWindowView: View {
                     store.showDiffInspector.toggle()
                 } label: {
                     let count = store.activeThreadChangedFileCount
-                    Label(count > 0 ? "变更 (\(count))" : "变更 / 详情", systemImage: "sidebar.right")
+                    Label(count > 0 ? "Changes (\(count))" : "Changes / Details", systemImage: "sidebar.right")
                         .font(InterfaceTypography.secondary)
                 }
                 .buttonStyle(.bordered).controlSize(.small)
-                .help("展开或收起右侧代码变更与运行详情检查器")
+                .help("Toggle the changes and activity inspector")
             }
             .padding(.horizontal, 16).padding(.vertical, 9)
             .background(Color(red: 0.12, green: 0.13, blue: 0.16))
@@ -285,7 +284,7 @@ struct MainWindowView: View {
                 store.inspectAgentInRightPane(agentID)
             }
             MessageComposerView(
-                placeholder: "在 Thread #\(root.id) 回复或 @agent 接棒（Enter 发送 / Shift+Enter 换行）",
+                placeholder: String(localized: "Reply or @mention an agent"),
                 members: store.members,
                 quote: store.quoteTarget,
                 onClearQuote: { store.quoteTarget = nil },
@@ -301,9 +300,9 @@ struct MainWindowView: View {
     private var newThreadWorkspace: some View {
         VStack(spacing: 0) {
             HStack {
-                Text("开启新话题").font(.headline)
+                Text("Start a thread").font(.headline)
                 Spacer()
-                Text("\(store.members.count) 位成员").font(.caption).foregroundStyle(.secondary)
+                Text("Members: \(store.members.count)").font(.caption).foregroundStyle(.secondary)
             }
             .padding(.horizontal, 16).padding(.vertical, 10)
             .background(Color(red: 0.12, green: 0.13, blue: 0.16))
@@ -312,9 +311,9 @@ struct MainWindowView: View {
             VStack(spacing: 12) {
                 Image(systemName: "envelope.open.badge.clock")
                     .font(.system(size: 36)).foregroundStyle(.secondary)
-                Text("发起新的协作邮件串（Thread）")
+                Text("Start a new discussion")
                     .font(.title3.weight(.semibold))
-                Text("每个话题即一条独立邮件串，全员共享只读 Markdown 原文（threads/T-<id>.md），按需阅读、零传话损耗。明确任务直接 `@engineer`，模糊方向 `@pm` / `@researcher`，改完交 `@qa` 独立真跑验收。")
+                Text("Each thread has a shared, read-only Markdown transcript (`threads/T-<id>.md`). Mention `@engineer` for a clear task, `@pm` or `@researcher` to explore an idea, and `@qa` to check the result.")
                     .font(InterfaceTypography.secondary).foregroundStyle(.secondary)
                     .multilineTextAlignment(.center).frame(maxWidth: 480)
                 if !store.agents.isEmpty {
@@ -332,7 +331,7 @@ struct MainWindowView: View {
             .padding(24)
             Spacer()
             MessageComposerView(
-                placeholder: "输入主题与内容并 @agent 开启新话题（Enter 发送 / Shift+Enter 换行）",
+                placeholder: String(localized: "Start a thread with a title, a task, and an @mention"),
                 members: store.members,
                 quote: nil,
                 onClearQuote: {},

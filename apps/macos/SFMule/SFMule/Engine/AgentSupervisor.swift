@@ -69,7 +69,7 @@ actor AgentSupervisor {
             waitingLanes.removeValue(forKey: key)
             threadQueues.removeValue(forKey: key)
         }
-        updateState(agentID, status: .offline, activity: "已手动停止", error: nil)
+        updateState(agentID, status: .offline, activity: String(localized: "Stopped manually"), error: nil)
         for adapter in adapters.values { await adapter.cancel(agentID: agentID) }
     }
 
@@ -166,7 +166,7 @@ actor AgentSupervisor {
             let left = max(0, activeThreadCounts[agent.id, default: 1] - 1)
             activeThreadCounts[agent.id] = left
             if left == 0 && states[agent.id]?.status != .offline && states[agent.id]?.status != .error {
-                updateState(agent.id, status: .online, activity: "已连接待命", error: nil)
+                updateState(agent.id, status: .online, activity: String(localized: "Connected and ready"), error: nil)
             }
             startReadyLanes(for: agent.id)
         }
@@ -196,7 +196,7 @@ actor AgentSupervisor {
         defer { turnIDsByLane.removeValue(forKey: laneKey) }
         var sessionID: String?
         var usageTask: Task<Void, Never>?
-        updateState(agent.id, status: .working, activity: "正在处理 Thread #\(rootID)…", error: nil)
+        updateState(agent.id, status: .working, activity: String(localized: "Working on thread #\(String(rootID))…"), error: nil)
         do {
             let workspaces = try await db.listWorkspaces()
             guard let ws = workspaces.first(where: { $0.id == workspaceID }) else {
@@ -323,7 +323,7 @@ actor AgentSupervisor {
             let errText = error.localizedDescription
             await appLog.log(stopped ? "info" : "error", scope: "agent",
                              "@\(agent.username) Thread #\(rootID) \(stopped ? "已停止" : "异常：\(errText)")")
-            if !stopped { updateState(agent.id, status: .error, activity: "出错：\(errText.prefix(80))", error: errText) }
+            if !stopped { updateState(agent.id, status: .error, activity: String(localized: "Error: \(errText.prefix(80))"), error: errText) }
             let failure = AgentLogRecord(
                 id: UUID().uuidString, timestamp: Date(), level: stopped ? "info" : "error",
                 category: stopped ? "lifecycle" : "error",

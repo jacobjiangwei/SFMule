@@ -6,11 +6,11 @@ struct MentionsInboxView: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                Text("@ 提到我的").font(.headline)
-                Text("\(store.unreadMentionCount) 条未读")
+                Text("Your mentions").font(.headline)
+                Text("Unread: \(store.unreadMentionCount)")
                     .font(InterfaceTypography.secondary).foregroundStyle(.secondary)
                 Spacer()
-                Button("全部已读") { Task { await store.markAllMentionsRead() } }
+                Button("All read") { Task { await store.markAllMentionsRead() } }
                     .disabled(store.unreadMentionCount == 0)
                     .buttonStyle(.bordered).controlSize(.small)
             }
@@ -21,7 +21,7 @@ struct MentionsInboxView: View {
             if store.mentions.isEmpty {
                 VStack(spacing: 8) {
                     Image(systemName: "at").font(.system(size: 32)).foregroundStyle(.secondary)
-                    Text("当前工作区还没有 @提到你的消息")
+                    Text("No mentions in this workspace yet")
                         .font(.callout).foregroundStyle(.secondary)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -60,12 +60,12 @@ struct MentionsInboxView: View {
                                 .padding(12)
                             }
                             .buttonStyle(InteractiveRowStyle(baseOpacity: item.unread ? 0.08 : 0.04, cornerRadius: 8))
-                            .accessibilityValue(item.unread ? "未读" : "已读")
+                            .accessibilityValue(item.unread ? "Unread" : "Read")
                             .contextMenu {
-                                Button(item.unread ? "标记为已读" : "标记为未读") {
+                                Button(item.unread ? "Mark as read" : "Mark as unread") {
                                     Task { await store.setMentionRead(item, read: item.unread) }
                                 }
-                                Button("复制话题链接") { store.copyMessageLink(item.root) }
+                                Button("Copy thread link") { store.copyMessageLink(item.root) }
                             }
                         }
                     }

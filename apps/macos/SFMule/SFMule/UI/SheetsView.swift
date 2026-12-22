@@ -31,23 +31,23 @@ struct AddAgentWizardView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Text("添加新 Agent").font(.title3.bold())
+                Text("Add an agent").font(.title3.bold())
                 Spacer()
                 HStack(spacing: 12) {
-                    stepPill(1, "1. 选择角色")
-                    stepPill(2, "2. 身份与指令")
-                    stepPill(3, "3. Skills 确认")
+                    stepPill(1, String(localized: "1. Role"))
+                    stepPill(2, String(localized: "2. Identity and instructions"))
+                    stepPill(3, String(localized: "3. Skills"))
                 }
             }
             Divider()
 
             if step == 1 {
                 HStack {
-                    Text("优先从内置 6 大角色预设库挑选，或切换自定义填写任意角色。").font(.caption).foregroundStyle(.secondary)
+                    Text("Choose a built-in role or define your own.").font(.caption).foregroundStyle(.secondary)
                     Spacer()
                     Picker("", selection: $usePreset) {
-                        Text("角色库预设").tag(true)
-                        Text("自定义角色").tag(false)
+                        Text("Preset role").tag(true)
+                        Text("Custom role").tag(false)
                     }.pickerStyle(.segmented).frame(width: 190)
                 }
                 if usePreset {
@@ -72,45 +72,45 @@ struct AddAgentWizardView: View {
                         }
                     }
                 } else {
-                    TextField("角色名称（必填，例如 DevOps / Security Reviewer）", text: $customRole).textFieldStyle(.roundedBorder)
+                    TextField("Role name (required, e.g. DevOps or Security Reviewer)", text: $customRole).textFieldStyle(.roundedBorder)
                 }
             } else if step == 2 {
-                Text("全部为选填——留空将自动沿用所选角色（\(selectedPreset?.roleLabel ?? customRole)）的默认显示名、唯一 @username 与系统指令。")
+                Text("These fields are optional. Leave them blank to use the default display name, @username, and instructions for \(selectedPreset?.roleLabel ?? customRole).")
                     .font(.caption).foregroundStyle(.secondary)
                 HStack(spacing: 10) {
-                    TextField("显示名（留空取默认）", text: $displayName).textFieldStyle(.roundedBorder)
-                    TextField("@username（留空自动生成）", text: $username).textFieldStyle(.roundedBorder)
+                    TextField("Display name (optional)", text: $displayName).textFieldStyle(.roundedBorder)
+                    TextField("@username (generated if blank)", text: $username).textFieldStyle(.roundedBorder)
                 }
                 HStack(spacing: 10) {
-                    Picker("CLI 引擎", selection: $provider) {
+                    Picker("CLI provider", selection: $provider) {
                         ForEach(CLIProviderKind.allCases) { p in
-                            Text(p.isSupportedInV1 ? p.displayName : "\(p.displayName)（下阶段）").tag(p)
+                            Text(p.isSupportedInV1 ? p.displayName : "\(p.displayName) (planned)").tag(p)
                         }
                     }
-                    Picker("模型", selection: $selectedModelOption) {
+                    Picker("Model", selection: $selectedModelOption) {
                         ForEach(AgentModelCatalog.copilotOptions) { opt in
                             Text(opt.label).tag(opt.id)
                         }
                         Divider()
-                        Text("自定义模型 ID…").tag(AgentModelCatalog.customSentinel)
+                        Text("Custom model ID…").tag(AgentModelCatalog.customSentinel)
                     }
                 }
                 if selectedModelOption == AgentModelCatalog.customSentinel {
-                    TextField("输入自定义模型 ID", text: $customModel).textFieldStyle(.roundedBorder)
+                    TextField("Enter a custom model ID", text: $customModel).textFieldStyle(.roundedBorder)
                 }
-                TextField("自定义系统指令（留空自动使用该角色的完整协作 SOP）", text: $instruction, axis: .vertical)
+                TextField("System instructions (leave blank to use the role defaults)", text: $instruction, axis: .vertical)
                     .lineLimit(3...5).textFieldStyle(.roundedBorder)
             } else {
                 let skills = selectedPreset?.defaultSkills ?? RolePresets.coreSkills
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("将自动注入的基础与角色 Skills：").font(.callout.weight(.medium))
+                    Text("Built-in and role-specific skills:").font(.callout.weight(.medium))
                     HStack(spacing: 6) {
                         ForEach(skills, id: \.self) { slug in
                             Text(slug).font(.caption.monospaced()).padding(.horizontal, 8).padding(.vertical, 4)
                                 .background(Color.cyan.opacity(0.18), in: Capsule())
                         }
                     }
-                    Text("Agent 将获得独立目录 agents/<id>/{AGENT.md, skills/, logs/agent.jsonl}，通过内置本机 MCP 与 WebSocket 读写群聊并在需求不清时 @you 寻求澄清。")
+                    Text("Agents get a private folder at agents/<id>/{AGENT.md, skills/, logs/agent.jsonl}. They can use the local MCP bridge to reply and mention @you when they need input.")
                         .font(.caption).foregroundStyle(.secondary)
                     AgentExtensionsPicker(
                         store: store, agentID: nil,
@@ -123,13 +123,13 @@ struct AddAgentWizardView: View {
             if !errorMessage.isEmpty { Text(errorMessage).font(.caption).foregroundStyle(.red) }
 
             HStack {
-                if step > 1 { Button("上一步") { errorMessage = ""; step -= 1 } }
+                if step > 1 { Button("Back") { errorMessage = ""; step -= 1 } }
                 Spacer()
-                Button("取消") { dismiss() }
+                Button("Cancel") { dismiss() }
                 if step < 3 {
-                    Button("下一步") { advance() }.buttonStyle(.borderedProminent)
+                    Button("Next") { advance() }.buttonStyle(.borderedProminent)
                 } else {
-                    Button("创建 Agent") {
+                    Button("Create agent") {
                         if selectedPlugins.isEmpty && skillSource.isEmpty && repositorySkills.isEmpty {
                             Task { await createAgent() }
                         } else { confirmExtensions = true }
@@ -148,20 +148,20 @@ struct AddAgentWizardView: View {
                 customModel = store.defaultModel
             }
         }
-        .confirmationDialog("创建 Agent 并安装选中的外部 Skill/Plugin？仅此 Agent 加载；请确认已核对来源及其执行能力。", isPresented: $confirmExtensions) {
-            Button("确认创建并安装") { Task { await createAgent() } }
+        .confirmationDialog("Create the agent and install the selected external skills and plugins? They apply only to this agent. Check their sources and what they can run first.", isPresented: $confirmExtensions) {
+            Button("Create and install") { Task { await createAgent() } }
         }
     }
 
     private func createAgent() async {
-        guard let workspaceID = store.activeWorkspaceID else { errorMessage = "请先选择工作区"; return }
+        guard let workspaceID = store.activeWorkspaceID else { errorMessage = String(localized: "Choose a workspace first."); return }
         creating = true
         defer { creating = false }
         guard let id = await store.addAgent(
             presetID: usePreset ? presetID : nil, customRole: customRole,
             username: username, displayName: displayName,
             provider: provider, model: resolvedModel, instruction: instruction
-        ) else { errorMessage = store.statusBanner ?? "创建 Agent 失败"; return }
+        ) else { errorMessage = store.statusBanner ?? String(localized: "Could not create the agent."); return }
         let extensions = AgentExtensions(paths: store.paths)
         do {
             try store.beginWorkspaceConfiguration(workspaceID)
@@ -170,7 +170,7 @@ struct AddAgentWizardView: View {
                 let catalog = try await extensions.browsePlugins(query: "")
                 for name in selectedPlugins.sorted() {
                     guard let plugin = catalog.first(where: { $0.id == name }) else {
-                        throw StoreError.invalid("所选插件 \(name) 已不在官方目录中")
+                        throw StoreError.invalid(String(localized: "The plugin \(name) is no longer in the official catalog."))
                     }
                     try await extensions.installPlugin(plugin, workspaceID: workspaceID, agentID: id)
                 }
@@ -180,7 +180,7 @@ struct AddAgentWizardView: View {
             }
             try await extensions.installRepositorySkills(repositorySkills, workspaceID: workspaceID, agentID: id)
         } catch {
-            store.statusBanner = "Agent 已创建，但扩展安装失败：\(error.localizedDescription)。请在 Agent 详情页重试。"
+            store.statusBanner = String(localized: "The agent was created, but an extension could not be installed: \(error.localizedDescription). Retry from the agent details.")
         }
         dismiss()
     }
@@ -194,13 +194,13 @@ struct AddAgentWizardView: View {
     private func advance() {
         errorMessage = ""
         if step == 1 && !usePreset && customRole.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            errorMessage = "不选预设时，请先填写角色名称"
+            errorMessage = String(localized: "Enter a role name if you are not using a preset.")
             return
         }
         if step == 2 {
             let trimmed = username.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "^@", with: "", options: .regularExpression)
             if !trimmed.isEmpty && trimmed.range(of: "^[a-zA-Z][a-zA-Z0-9_-]*$", options: .regularExpression) == nil {
-                errorMessage = "@username 须以英文字母开头，仅限字母、数字、_ 和 -"
+                errorMessage = String(localized: "The @username must start with an English letter and contain only letters, numbers, underscores, and hyphens.")
                 return
             }
         }

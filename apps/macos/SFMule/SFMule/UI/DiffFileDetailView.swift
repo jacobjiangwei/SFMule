@@ -38,14 +38,14 @@ struct DiffFileDetailView: View {
                 } label: {
                     Image(systemName: "doc.on.doc").font(.caption)
                 }
-                .buttonStyle(.borderless).help("复制绝对路径")
+                .buttonStyle(.borderless).help("Copy absolute path")
                 Button {
                     let full = URL(fileURLWithPath: directory).appendingPathComponent(file.path)
                     NSWorkspace.shared.activateFileViewerSelecting([full])
                 } label: {
                     Image(systemName: "folder").font(.caption)
                 }
-                .buttonStyle(.borderless).help("在 Finder 中显示")
+                .buttonStyle(.borderless).help("Show in Finder")
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 7)
@@ -56,11 +56,11 @@ struct DiffFileDetailView: View {
             if loading {
                 HStack(spacing: 8) {
                     ProgressView().controlSize(.small)
-                    Text("正在加载 Diff…").font(InterfaceTypography.secondary).foregroundStyle(.secondary)
+                    Text("Loading diff…").font(InterfaceTypography.secondary).foregroundStyle(.secondary)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if lines.isEmpty {
-                Text("无文本行差异（可能为空文件、权限变更或二进制文件）。")
+                Text("No text diff. This may be an empty file, a permission change, or a binary file.")
                     .font(InterfaceTypography.secondary).foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {

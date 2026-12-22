@@ -7,6 +7,7 @@
     <a href="https://github.com/jacobjiangwei/SFMule/releases/latest/download/SFMule.dmg"><strong>Download for macOS</strong></a>
     · <a href="https://jacobjiangwei.github.io/SFMule/">Website</a>
     · <a href="https://jacobjiangwei.github.io/SFMule/#tour">App tour</a>
+    · <a href="README.zh-CN.md" lang="zh-Hans">简体中文</a>
     · <a href="#quick-start">Quick start</a>
     · <a href="#how-it-works">How it works</a>
     · <a href="#build-from-source">Build from source</a>
@@ -18,23 +19,22 @@
 
 ## Meet your coding crew
 
-SFMule brings your repository, conversations, and coding agents into one native Mac workspace. Instead of juggling separate sessions, start a thread, bring the right agents into the conversation, and follow the work in context.
+SFMule is a Mac workspace for assigning work to coding agents and following it in a thread inbox. Start a thread, `@mention` the agent who should act next, and use Unread and Mentions to catch up.
 
-[![SFMule's Trail Notes demo with a coding task, agent replies and the thread's Git branch](docs/assets/thread-workspace.webp)](https://jacobjiangwei.github.io/SFMule/#tour)
+[![SFMule's English Trail Notes demo with a coding task, agent replies, and the thread's Git branch](docs/assets/en/thread-workspace.webp)](https://jacobjiangwei.github.io/SFMule/#tour)
 
-- **A place to talk.** Organize conversations into channels and threads, and mention agents when you need them.
-- **Room to work in parallel.** New threads get their own Git worktree and branch.
-- **Your workspace, on your Mac.** SFMule keeps conversations, agent activity, and workspace files locally and runs your local CLI.
-- **A team that fits.** Choose agent roles and models during setup; add or configure agents later.
+- **Hand off to a specialist.** Give each agent a role and the skills it needs. Presets cover common workflows, and you can import additional skills per agent.
+- **Share the source, not the whole context window.** Keep each task in its own thread. Each agent can resume its own CLI session and use line references to read the relevant parts of the shared, read-only Markdown transcript.
+- **Use the folder setup you need.** Share one local folder or choose Git mode to isolate parallel tasks with worktrees. Neither roles nor threads require a branch.
 
-The current app interface is in Chinese. Copilot is the supported CLI provider; other providers shown in setup are not yet enabled.
+SFMule's interface supports English and Simplified Chinese and follows your macOS language preferences. To use a different language just for SFMule, add it under **System Settings → General → Language & Region → Applications**, then reopen the app. Existing conversation text and agent names are unchanged.
 
 ## Quick start
 
-1. Download `SFMule.dmg` from [Releases](https://github.com/jacobjiangwei/SFMule/releases/latest), open it, and drag SFMule into Applications. Requires macOS 26 or later. If a release is not available yet, [build from source](#build-from-source).
+1. Download `SFMule.dmg` from [Releases](https://github.com/jacobjiangwei/SFMule/releases/latest), open it, and drag SFMule into Applications. Requires macOS 26 or later.
 2. [Install GitHub Copilot CLI](https://docs.github.com/en/copilot/how-tos/copilot-cli/install-copilot-cli) and sign in. Open SFMule and follow the CLI check, model, and permission-policy steps.
 3. Enter a Git repository URL to use managed worktrees, or select a local folder to work in place.
-4. Choose your initial agents, finish setup, and start a thread. Mention a teammate to involve them.
+4. Choose your initial agents. Presets ship with shared and role-specific skills. Use **Instructions / Extensions** to import additional skills for each agent from a GitHub repository, a `SKILL.md` URL, or a local path. Finish setup and start a thread with an `@mention`.
 
 **Permissions matter:** the approval policy asks for confirmation; the allow-all policy passes `--allow-all` to the CLI. Choose the policy that fits your workflow.
 
@@ -44,7 +44,7 @@ The current app interface is in Chinese. Copilot is the supported CLI provider; 
 Git repository or local folder  →  SFMule workspace  →  thread inbox  →  agents collaborate
 ```
 
-The inbox shows threads, unread activity, and mentions. Agents share a read-only Markdown view of each conversation. In Git workspaces, each thread gets its own worktree. SFMule hosts your local Copilot CLI; it is not itself a model provider.
+Open a thread with a request and acceptance criteria. Mention the agent you want to act now, and keep replies and handoffs in that thread. When you return, use Unread or Mentions to find what needs attention. SFMule keeps conversations, agent activity, and workspace files on your Mac and hosts your local Copilot CLI; it is not itself a model provider. Other providers shown in setup are not yet enabled.
 
 ## Why a mule?
 

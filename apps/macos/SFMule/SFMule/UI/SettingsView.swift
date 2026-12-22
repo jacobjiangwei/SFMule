@@ -13,10 +13,10 @@ struct SettingsView: View {
                     Image("MuleMascot")
                         .resizable().scaledToFill().frame(width: 44, height: 44)
                         .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
-                        .accessibilityLabel("SFMule 吉祥物")
+                        .accessibilityLabel("SFMule mascot")
                     VStack(alignment: .leading, spacing: 3) {
                         Text("SFMule").font(.headline)
-                        Text("像可靠的小骡子一样，陪你和 coding agents 一起搬运创意。")
+                        Text("A steady little mule for working with coding agents.")
                             .font(InterfaceTypography.secondary).foregroundStyle(.secondary)
                     }
                 }
@@ -25,12 +25,12 @@ struct SettingsView: View {
 
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("CLI 引擎与官方登录").font(.headline)
-                        Text("为不同 Agent 配置各自的本机命令行工具，登录通过官方 OAuth 完成，SFMule 不保存凭据。")
+                        Text("CLI and sign-in").font(.headline)
+                        Text("Configure the local CLI for each agent. Sign-in uses the provider’s OAuth flow; SFMule does not store credentials.")
                             .font(InterfaceTypography.secondary).foregroundStyle(.secondary)
                     }
                     Spacer()
-                    Button(checking ? "检测中…" : "重新检测") {
+                    Button(checking ? "Checking…" : "Check again") {
                         checking = true
                         Task { await store.refreshCLIStatuses(); checking = false }
                     }
@@ -56,7 +56,7 @@ struct SettingsView: View {
                             Text(status.authDetail).font(InterfaceTypography.secondary).foregroundStyle(.secondary)
                         }
                         Spacer()
-                        Button("启动官方登录") {
+                        Button("Open CLI sign-in") {
                             Task { await store.launchCLILogin(status.provider) }
                         }
                         .buttonStyle(.borderedProminent).controlSize(.small)
@@ -73,40 +73,40 @@ struct SettingsView: View {
                 Divider()
 
                 HStack {
-                    Text("我的显示名").font(.headline)
-                    TextField("显示名", text: $myDisplayName).textFieldStyle(.roundedBorder)
-                    Button("保存") { Task { await store.updateMyDisplayName(myDisplayName) } }
+                    Text("My display name").font(.headline)
+                    TextField("Display name", text: $myDisplayName).textFieldStyle(.roundedBorder)
+                    Button("Save") { Task { await store.updateMyDisplayName(myDisplayName) } }
                         .disabled(myDisplayName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
 
                 Divider()
 
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("默认执行权限策略").font(.headline)
-                    Picker("权限策略", selection: $store.permissionMode) {
+                    Text("Default permission policy").font(.headline)
+                    Picker("Permission policy", selection: $store.permissionMode) {
                         ForEach(PermissionMode.allCases) { mode in
                             Text(mode.title).tag(mode)
                         }
                     }
                     .pickerStyle(.radioGroup)
-                    Text("安全确认模式通过 Copilot ACP 在原生窗口逐项请求批准（仅允许本次或拒绝）；全放行模式向 CLI 传入 --allow-all，不再逐项询问。")
+                    Text("Ask mode uses Copilot ACP to show a confirmation for each action. Allow all passes --allow-all to the CLI without prompting.")
                         .font(InterfaceTypography.secondary).foregroundStyle(.secondary)
                 }
 
                 Divider()
 
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("默认模型与引导").font(.headline)
-                    Picker("优先模型", selection: $store.defaultModel) {
+                    Text("Default model and setup").font(.headline)
+                    Picker("Preferred model", selection: $store.defaultModel) {
                         ForEach(AgentModelCatalog.copilotOptions) { opt in
                             Text(opt.label).tag(opt.id)
                         }
                     }
                     HStack {
-                        Text("随时从第 1 步重新检查命令行、选择优先模型并初始化工作区（保留已有工作区）。")
+                        Text("Run setup again to check the CLI, choose a model, and create a workspace. Existing workspaces are kept.")
                             .font(InterfaceTypography.secondary).foregroundStyle(.secondary)
                         Spacer()
-                        Button("重新运行 Onboarding") {
+                        Button("Run setup again") {
                             store.relaunchFullOnboarding()
                             dismiss()
                         }
@@ -117,13 +117,13 @@ struct SettingsView: View {
                 Divider()
 
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("本机服务与数据目录").font(.headline)
-                    Text("MCP 写入桥接：http://127.0.0.1:\(store.serverPort)/mcp").font(InterfaceTypography.code)
-                    Text("线程共享原文：每个工作区下的 threads/T-<id>.md（只读投影）").font(InterfaceTypography.metadata).foregroundStyle(.secondary)
+                    Text("Local service and data folder").font(.headline)
+                    Text("MCP bridge: http://127.0.0.1:\(store.serverPort)/mcp").font(InterfaceTypography.code)
+                    Text("Shared read-only transcripts: threads/T-<id>.md in each workspace").font(InterfaceTypography.metadata).foregroundStyle(.secondary)
                     HStack {
-                        Text("数据目录：\(store.paths.baseURL.path)").font(InterfaceTypography.code).lineLimit(1)
+                        Text("Data folder: \(store.paths.baseURL.path)").font(InterfaceTypography.code).lineLimit(1)
                         Spacer()
-                        Button("在 Finder 打开") { store.revealInFinder(store.paths.baseURL.path) }
+                        Button("Open in Finder") { store.revealInFinder(store.paths.baseURL.path) }
                             .buttonStyle(.bordered).controlSize(.small)
                     }
                 }

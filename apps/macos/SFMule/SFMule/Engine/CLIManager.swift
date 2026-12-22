@@ -16,7 +16,7 @@ actor CLIManager {
             return CLIHealthStatus(
                 provider: provider, binaryPath: nil, version: nil,
                 isInstalled: false, isAuthenticated: false,
-                authDetail: "未检测到 `\(provider.binaryName)`，请先在本机安装。", checkedAt: now
+                authDetail: String(localized: "Install `\(provider.binaryName)` on this Mac first."), checkedAt: now
             )
         }
         let verRes = try? await ShellRunner.run(executable: path, arguments: ["--version"], timeoutSeconds: 8)
@@ -40,19 +40,19 @@ actor CLIManager {
             if let ghPath = ShellRunner.findBinary("gh"),
                let gh = try? await ShellRunner.run(executable: ghPath, arguments: ["auth", "status"], timeoutSeconds: 6),
                gh.exitCode == 0 {
-                return (true, "已检测到本机 GitHub 登录凭据")
+                return (true, String(localized: "Found local GitHub CLI credentials."))
             }
             if hasLocalConfig {
-                return (true, "已检测到 Copilot CLI 本地配置（~/.copilot）")
+                return (true, String(localized: "Found local Copilot CLI configuration (~/.copilot)."))
             }
-            return (false, "尚未检测到登录凭据，请点击「启动官方登录」运行 copilot login")
+            return (false, String(localized: "No credentials found. Use Sign in with CLI to run copilot login."))
         case .claude:
             if let res = try? await ShellRunner.run(executable: binaryPath, arguments: ["auth", "status"], timeoutSeconds: 6),
                res.exitCode == 0 {
-                return (true, "已检测到 Claude Code 登录态（后续版本启用适配器）")
+                return (true, String(localized: "Found a Claude Code sign-in. Support is coming later."))
             }
             let hasDir = FileManager.default.fileExists(atPath: "\(home)/.claude")
-            return (hasDir, hasDir ? "检测到 ~/.claude 配置目录（适配器将在第二阶段启用）" : "未登录，可点击下方按钮在终端完成 claude auth login")
+            return (hasDir, hasDir ? String(localized: "Found ~/.claude. Support is coming later.") : String(localized: "Not signed in. Use the button below to run claude auth login in Terminal."))
         }
     }
 

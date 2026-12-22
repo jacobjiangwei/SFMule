@@ -1,8 +1,14 @@
 import SwiftUI
 
 enum InspectorTab: String, CaseIterable {
-    case diff = "变更 Diff"
-    case runtime = "运行详情"
+    case diff, runtime
+
+    var title: LocalizedStringKey {
+        switch self {
+        case .diff: "Diff"
+        case .runtime: "Activity"
+        }
+    }
 }
 
 struct ThreadDiffInspectorView: View {
@@ -47,7 +53,7 @@ struct ThreadDiffInspectorView: View {
             HStack(spacing: 8) {
                 Picker("", selection: $store.inspectorTab) {
                     ForEach(InspectorTab.allCases, id: \.self) { tab in
-                        Text(tab == .diff && (snapshot?.files.count ?? 0) > 0 ? "变更 (\(snapshot!.files.count))" : tab.rawValue).tag(tab)
+                        Text(tab == .diff && (snapshot?.files.count ?? 0) > 0 ? "Changes (\(snapshot!.files.count))" : tab.title).tag(tab)
                     }
                 }
                 .labelsHidden().pickerStyle(.segmented).fixedSize()
@@ -55,11 +61,11 @@ struct ThreadDiffInspectorView: View {
                 Button { Task { await refreshAll() } } label: {
                     Image(systemName: "arrow.clockwise").font(.callout)
                 }
-                .buttonStyle(.borderless).help("刷新变更与运行状态").disabled(loadingSnapshot)
+                .buttonStyle(.borderless).help("Refresh changes and activity").disabled(loadingSnapshot)
                 Button { store.showDiffInspector = false } label: {
                     Image(systemName: "sidebar.right").font(.callout)
                 }
-                .buttonStyle(.borderless).help("收起右侧检查器")
+                .buttonStyle(.borderless).help("Hide inspector")
             }
             .padding(.horizontal, 12).padding(.vertical, 8)
             .background(Color(red: 0.12, green: 0.13, blue: 0.16))
@@ -100,15 +106,15 @@ struct ThreadDiffInspectorView: View {
             VStack(spacing: 0) {
                 HStack(spacing: 8) {
                     if let snap = snapshot, snap.isGitRepository {
-                        Text("\(snap.files.count) 个文件")
+                        Text("Files: \(snap.files.count)")
                             .font(InterfaceTypography.secondary.weight(.semibold))
                         Text("+\(snap.totalAdditions)").font(InterfaceTypography.metadata.monospaced()).foregroundStyle(.green)
                         Text("-\(snap.totalDeletions)").font(InterfaceTypography.metadata.monospaced()).foregroundStyle(.red)
                     } else {
-                        Text("目录未初始化 Git").font(InterfaceTypography.secondary).foregroundStyle(.secondary)
+                        Text("This folder is not a Git repository").font(InterfaceTypography.secondary).foregroundStyle(.secondary)
                     }
                     Spacer()
-                    Button(buildRunning ? "构建中…" : "构建检查") {
+                    Button(buildRunning ? "Building…" : "Check build") {
                         Task { await runBuildCheck(dir: scope.dir) }
                     }
                     .buttonStyle(.bordered).controlSize(.small).disabled(buildRunning)
@@ -126,7 +132,7 @@ struct ThreadDiffInspectorView: View {
                             Text(res.summary).font(InterfaceTypography.metadata).lineLimit(2)
                             Spacer()
                             if !res.outputTail.isEmpty {
-                                Button(showBuildTail ? "收起输出" : "输出") { showBuildTail.toggle() }
+                                Button(showBuildTail ? "Hide output" : "Output") { showBuildTail.toggle() }
                                     .buttonStyle(.borderless).font(InterfaceTypography.metadata)
                             }
                         }
@@ -147,7 +153,7 @@ struct ThreadDiffInspectorView: View {
 
                 if !redFlags.isEmpty {
                     VStack(alignment: .leading, spacing: 3) {
-                        Label("自动红旗提示（\(redFlags.count)）", systemImage: "exclamationmark.triangle.fill")
+                        Label("Warnings (\(redFlags.count))", systemImage: "exclamationmark.triangle.fill")
                             .font(InterfaceTypography.metadata.weight(.semibold)).foregroundStyle(.orange)
                         ForEach(Array(redFlags.prefix(3).enumerated()), id: \.offset) { _, flag in
                             Text("• \(flag)").font(.system(size: 11)).foregroundStyle(.orange.opacity(0.9)).lineLimit(2)
@@ -161,7 +167,7 @@ struct ThreadDiffInspectorView: View {
                 Divider().overlay(Color.white.opacity(0.08))
 
                 if loadingSnapshot && snapshot == nil {
-                    ProgressView("扫描改动…").frame(maxWidth: .infinity, maxHeight: .infinity)
+                    ProgressView("Scanning changes…").frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else if let snap = snapshot, !snap.files.isEmpty {
                     VSplitView {
                         ScrollView {
@@ -209,9 +215,9 @@ struct ThreadDiffInspectorView: View {
                     VStack(spacing: 8) {
                         Image(systemName: "checkmark.seal")
                             .font(.system(size: 28)).foregroundStyle(.secondary)
-                        Text("当前工作区暂无未提交或分支改动")
+                        Text("No uncommitted or branch changes in this workspace")
                             .font(InterfaceTypography.secondary).foregroundStyle(.secondary)
-                        Text("Agent 修改代码后，改动文件列表与红绿行级 Diff 会实时展示在这里。")
+                        Text("As agents edit code, changed files and line-by-line diffs appear here.")
                             .font(InterfaceTypography.metadata).foregroundStyle(.secondary.opacity(0.8))
                             .multilineTextAlignment(.center).padding(.horizontal, 20)
                     }
@@ -219,7 +225,7 @@ struct ThreadDiffInspectorView: View {
                 }
             }
         } else {
-            Text("当前工作区未绑定本地目录或仓库").font(InterfaceTypography.secondary).foregroundStyle(.secondary)
+            Text("This workspace has no local folder or Git repository.").font(InterfaceTypography.secondary).foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
@@ -264,7 +270,7 @@ struct ThreadDiffInspectorView: View {
         } else {
             VStack(spacing: 8) {
                 Image(systemName: "cpu").font(.system(size: 28)).foregroundStyle(.secondary)
-                Text("本 Thread 尚无 Agent 运行记录").font(InterfaceTypography.secondary).foregroundStyle(.secondary)
+                Text("No agent activity in this thread yet.").font(InterfaceTypography.secondary).foregroundStyle(.secondary)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
