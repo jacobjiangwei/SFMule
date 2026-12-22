@@ -24,6 +24,7 @@ final class AppStore {
     let mcp: MCPBridgeHandler
     let server: LocalHTTPWebSocketServer
     let cliManager: CLIManager
+    let secretStore: ProviderSecretStore
     let keepAwake: PowerKeepAwake
     let supervisor: AgentSupervisor
 
@@ -56,6 +57,8 @@ final class AppStore {
     var activeTab: NavTab = .chat
     var serverPort: UInt16 = 0
     var cliStatuses: [CLIHealthStatus] = []
+    var customProviders: [CustomLLMProviderConfig] = []
+    var customProviderKeyPresence: [String: Bool] = [:]
     var defaultProvider: CLIProviderKind = .copilot {
         didSet { UserDefaults.standard.set(defaultProvider.rawValue, forKey: "sfmule.defaultProvider") }
     }
@@ -99,7 +102,7 @@ final class AppStore {
     private var eventTask: Task<Void, Never>?
     private var highlightExpiryTask: Task<Void, Never>?
 
-    init(paths: WorkspacePaths = WorkspacePaths()) {
+    init(paths: WorkspacePaths = WorkspacePaths(), secretStore: ProviderSecretStore = ProviderSecretStore()) {
         self.paths = paths
         let db = try! ChatDatabase(paths: paths)
         self.db = db
@@ -113,12 +116,15 @@ final class AppStore {
         self.mcp = mcp
         self.server = LocalHTTPWebSocketServer(db: db, mcp: mcp, appLog: appLog)
         self.cliManager = CLIManager()
+        self.secretStore = secretStore
         let keepAwake = PowerKeepAwake()
         self.keepAwake = keepAwake
         let copilot = CopilotCLIAdapter()
+        let claude = ClaudeCodeAdapter()
         self.supervisor = AgentSupervisor(
             db: db, paths: paths, logStore: logStore, appLog: appLog, git: git,
-            keepAwake: keepAwake, adapters: [.copilot: copilot]
+            keepAwake: keepAwake, adapters: [.copilot: copilot, .claude: claude],
+            secretStore: secretStore
         )
         if let saved = UserDefaults.standard.string(forKey: "sfmule.permissionMode"),
            let mode = PermissionMode(rawValue: saved) {
@@ -140,6 +146,43 @@ final class AppStore {
     var unreadThreadCount: Int { inboxThreads.filter { $0.hasUnread || $0.hasUnreadMention }.count }
     var unreadMentionThreadCount: Int { inboxThreads.filter(\.hasUnreadMention).count }
     var agents: [Member] { members.filter { $0.kind == .agent } }
+    var defaultCustomProvider: CustomLLMProviderConfig? { customProviders.first(where: \.isDefault) }
+
+    func hasAPIKey(for providerID: String) -> Bool {
+        customProviderKeyPresence[providerID] == true
+    }
+
+    func isCustomProviderReady(_ config: CustomLLMProviderConfig) -> Bool {
+        guard config.hasValidEndpoint() else { return false }
+        if config.offline || !config.preset.requiresAPIKey { return true }
+        return hasAPIKey(for: config.id)
+    }
+
+    func isCLIReady(_ provider: CLIProviderKind, customProvider: CustomLLMProviderConfig? = nil) -> Bool {
+        guard let status = cliStatuses.first(where: { $0.provider == provider }) else { return false }
+        let effective = customProvider ?? defaultCustomProvider
+        return status.isReady(
+            with: effective,
+            hasAPIKey: effective.map { hasAPIKey(for: $0.id) } ?? false
+        )
+    }
+
+    func customProviderBindingLabel(for customProviderID: String?) -> String {
+        let trimmed = customProviderID?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if trimmed == CustomLLMProviderConfig.nativeSentinel {
+            return "原生 CLI 认证"
+        }
+        if trimmed.isEmpty {
+            if let def = defaultCustomProvider {
+                return "默认 BYOK：\(def.name)"
+            }
+            return "原生 CLI 认证"
+        }
+        if let found = customProviders.first(where: { $0.id == trimmed }) {
+            return "BYOK：\(found.name)"
+        }
+        return "BYOK（已删除）"
+    }
 
     func bootstrap() async {
         do {
@@ -161,6 +204,7 @@ final class AppStore {
                 await self?.presentPermission(agentID: agentID, request: request)
             }
             startEventSubscription()
+            await refreshCustomProviders()
             workspaces = try await db.listWorkspaces()
             if let first = workspaces.first { await switchWorkspace(first.id) }
             hasBootstrapped = true
@@ -661,12 +705,13 @@ final class AppStore {
     }
 
     @discardableResult
-    func addAgent(presetID: String?, customRole: String = "", username: String, displayName: String, provider: CLIProviderKind, model: String, instruction: String) async -> String? {
+    func addAgent(presetID: String?, customRole: String = "", username: String, displayName: String, provider: CLIProviderKind, model: String, instruction: String, customProviderID: String? = nil) async -> String? {
         guard let wsID = activeWorkspaceID else { return nil }
         do {
             let (member, _) = try await db.createAgent(
                 workspaceID: wsID, presetID: presetID, customRole: customRole, username: username,
-                displayName: displayName, provider: provider, model: model, instruction: instruction
+                displayName: displayName, provider: provider, model: model, instruction: instruction,
+                customProviderID: customProviderID
             )
             members = try await db.listMembers(workspaceID: wsID)
             agentConfigs = try await db.listAgentConfigs(workspaceID: wsID)
@@ -712,6 +757,58 @@ final class AppStore {
     }
     func refreshCLIStatuses() async { cliStatuses = await cliManager.checkAll() }
     func launchCLILogin(_ provider: CLIProviderKind) async { await cliManager.launchOfficialLogin(provider: provider) }
+    func launchCLIInstall(_ provider: CLIProviderKind) async { await cliManager.launchOfficialInstall(provider: provider) }
+
+    func refreshCustomProviders() async {
+        do {
+            let loaded = try await db.listCustomProviders()
+            var presence: [String: Bool] = [:]
+            for provider in loaded {
+                presence[provider.id] = (try? secretStore.hasAPIKey(for: provider.id)) ?? false
+            }
+            customProviders = loaded
+            customProviderKeyPresence = presence
+        } catch {
+            statusBanner = "读取自定义 Provider 失败：\(error.localizedDescription)"
+        }
+    }
+
+    @discardableResult
+    func saveCustomProvider(_ config: CustomLLMProviderConfig, apiKey: String?, clearAPIKey: Bool = false) async throws -> CustomLLMProviderConfig {
+        let saved = try await db.upsertCustomProvider(config)
+        if clearAPIKey {
+            try secretStore.deleteAPIKey(for: saved.id)
+        } else if let apiKey {
+            let trimmed = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !trimmed.isEmpty {
+                try secretStore.saveAPIKey(trimmed, for: saved.id)
+            }
+        }
+        await refreshCustomProviders()
+        return saved
+    }
+
+    func setDefaultCustomProvider(id: String?) async {
+        do {
+            try await db.setDefaultCustomProvider(id: id)
+            await refreshCustomProviders()
+        } catch {
+            statusBanner = "更新默认 BYOK 失败：\(error.localizedDescription)"
+        }
+    }
+
+    func deleteCustomProvider(id: String) async {
+        do {
+            try await db.deleteCustomProvider(id: id)
+            try? secretStore.deleteAPIKey(for: id)
+            await refreshCustomProviders()
+            if let wsID = activeWorkspaceID {
+                agentConfigs = try await db.listAgentConfigs(workspaceID: wsID)
+            }
+        } catch {
+            statusBanner = "删除自定义 Provider 失败：\(error.localizedDescription)"
+        }
+    }
 
     func revealInFinder(_ path: String) {
         NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)])

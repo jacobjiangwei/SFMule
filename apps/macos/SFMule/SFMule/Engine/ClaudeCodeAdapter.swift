@@ -100,7 +100,7 @@ actor ClaudeCodeAdapter: AgentRuntimeAdapter {
         let effectivePrompt = Self.buildPrompt(prompt, attachmentPaths: request.attachmentPaths)
         let effectiveModel = Self.resolvedModel(for: request)
         var args = [
-            "-p", effectivePrompt,
+            "-p",
             "--output-format", "stream-json",
             "--verbose",
             "--mcp-config", mcpConfigURL.path,
@@ -116,6 +116,7 @@ actor ClaudeCodeAdapter: AgentRuntimeAdapter {
         if !request.config.disabledTools.isEmpty {
             args += ["--disallowedTools", request.config.disabledTools.joined(separator: ",")]
         }
+        args += ["--", effectivePrompt]
 
         let state = ClaudeTurnAccumulator(fallbackModel: effectiveModel ?? "")
         let proc = Process()

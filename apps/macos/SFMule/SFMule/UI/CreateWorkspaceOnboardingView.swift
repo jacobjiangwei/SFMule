@@ -31,9 +31,17 @@ struct CreateWorkspaceOnboardingView: View {
     @State private var configuringPreset: RolePreset?
     @State private var finishingAgents = false
     @State private var confirmExtensions = false
+    @State private var pendingInstallProvider: CLIProviderKind?
+    @State private var showBYOKEditor = false
+    @State private var editingBYOKProvider: CustomLLMProviderConfig?
+    @State private var copiedInstallCommandFor: CLIProviderKind?
 
     private var selectedCLIStatus: CLIHealthStatus? {
         store.cliStatuses.first(where: { $0.provider == store.defaultProvider })
+    }
+
+    private var isSelectedCLIReady: Bool {
+        store.isCLIReady(store.defaultProvider)
     }
 
     var body: some View {
@@ -108,6 +116,34 @@ struct CreateWorkspaceOnboardingView: View {
         .confirmationDialog("从官方目录安装所选 Plugin 并导入外部 Skill？扩展仅供对应 Agent 使用，可能包含工具或可执行钩子。请先核对来源。", isPresented: $confirmExtensions) {
             Button("确认并完成配置") { Task { await finishAll() } }
         }
+        .alert(
+            pendingInstallProvider.map { "同意在终端安装 \($0.displayName)？" } ?? "",
+            isPresented: Binding(
+                get: { pendingInstallProvider != nil },
+                set: { if !$0 { pendingInstallProvider = nil } }
+            ),
+            presenting: pendingInstallProvider
+        ) { provider in
+            Button("同意并在终端安装") {
+                pendingInstallProvider = nil
+                Task { await store.launchCLIInstall(provider) }
+            }
+            Button("复制安装命令") {
+                CLIClipboard.copy(provider.installCommand)
+                copiedInstallCommandFor = provider
+                pendingInstallProvider = nil
+            }
+            Button("取消", role: .cancel) { pendingInstallProvider = nil }
+        } message: { provider in
+            Text("SFMule 将打开 macOS 终端并执行官方安装命令：\n\(provider.installCommand)\n\n安装完成后请返回本页点击「重新检测」。")
+        }
+        .sheet(isPresented: $showBYOKEditor) {
+            CustomLLMProviderEditorSheet(
+                store: store,
+                existing: editingBYOKProvider,
+                defaultToGlobalDefault: true
+            )
+        }
         .preferredColorScheme(.dark)
         .onAppear {
             step = initialStep
@@ -121,73 +157,187 @@ struct CreateWorkspaceOnboardingView: View {
                 createdWorkspace = store.workspaces.first(where: { $0.id == wsID })
             }
         }
-        .task { await refreshCLI() }
+        .task {
+            await store.refreshCustomProviders()
+            await refreshCLI()
+        }
     }
 
     private var step1CLICheck: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("第一步：检测本机命令行与登录状态").font(.headline)
-                    Text("SFMule 直接托管你本机的 CLI 工具（如 Copilot CLI），无需内置 Node.js。未登录时请先完成官方登录。")
-                        .font(.caption).foregroundStyle(.secondary)
-                }
-                Spacer()
-                Button(checkingCLI ? "检测中…" : "重新检测") { Task { await refreshCLI() } }
-                    .buttonStyle(.bordered).controlSize(.small).disabled(checkingCLI)
-            }
-
-            ForEach(store.cliStatuses) { status in
-                HStack(alignment: .top, spacing: 12) {
-                    Image(systemName: status.isInstalled ? (status.isAuthenticated ? "checkmark.circle.fill" : "exclamationmark.triangle.fill") : "xmark.circle.fill")
-                        .foregroundStyle(status.isInstalled ? (status.isAuthenticated ? .green : .orange) : .red)
-                        .font(.title3)
-                    VStack(alignment: .leading, spacing: 3) {
-                        HStack(spacing: 8) {
-                            Text(status.provider.displayName).font(.callout.weight(.semibold))
-                            if let ver = status.version { Text(ver).font(.caption).foregroundStyle(.secondary) }
-                            if !status.provider.isSupportedInV1 {
-                                Text("下阶段启用").font(.caption2).padding(.horizontal, 6).padding(.vertical, 1)
-                                    .background(Color.white.opacity(0.1), in: Capsule())
-                            }
-                        }
-                        if let bin = status.binaryPath {
-                            Text(bin).font(InterfaceTypography.code).foregroundStyle(.secondary)
-                        }
-                        Text(status.authDetail).font(.caption).foregroundStyle(.secondary)
-                        if !status.isInstalled && status.provider == .copilot {
-                            Text("安装命令：brew install --cask copilot-cli").font(InterfaceTypography.code).foregroundStyle(.cyan)
-                        }
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("第一步：选择本机 CLI 引擎与认证方式（官方登录或 BYOK）").font(.headline)
+                        Text("自动检测 Copilot CLI、Claude Code CLI 与已有 BYOK 配置。若所选 CLI 已安装且配置了有效 BYOK，可跳过官方 OAuth 直接进入下一步。")
+                            .font(.caption).foregroundStyle(.secondary)
                     }
                     Spacer()
-                    if status.isInstalled {
-                        Button(status.isAuthenticated ? "重新登录" : "引导官方登录") {
-                            Task { await store.launchCLILogin(status.provider) }
+                    Button(checkingCLI ? "检测中…" : "重新检测") {
+                        Task {
+                            await store.refreshCustomProviders()
+                            await refreshCLI()
                         }
-                        .buttonStyle(.borderedProminent).controlSize(.small)
+                    }
+                    .buttonStyle(.bordered).controlSize(.small).disabled(checkingCLI)
+                }
+
+                Picker("默认 CLI 引擎", selection: $store.defaultProvider) {
+                    ForEach(CLIProviderKind.allCases) { p in
+                        Text(p.displayName).tag(p)
+                    }
+                }
+                .pickerStyle(.segmented)
+
+                ForEach(store.cliStatuses) { status in
+                    let isSelected = status.provider == store.defaultProvider
+                    let cliReady = store.isCLIReady(status.provider)
+                    let readyViaBYOK = status.isInstalled && !status.isAuthenticated && cliReady
+                    HStack(alignment: .top, spacing: 12) {
+                        Image(systemName: status.isInstalled ? (cliReady ? "checkmark.circle.fill" : "exclamationmark.triangle.fill") : "xmark.circle.fill")
+                            .foregroundStyle(status.isInstalled ? (cliReady ? .green : .orange) : .red)
+                            .font(.title3)
+                        VStack(alignment: .leading, spacing: 4) {
+                            HStack(spacing: 8) {
+                                Text(status.provider.displayName).font(.callout.weight(.semibold))
+                                if isSelected {
+                                    Text("当前所选")
+                                        .font(.caption2.weight(.semibold))
+                                        .padding(.horizontal, 6).padding(.vertical, 1)
+                                        .background(Color.accentColor.opacity(0.28), in: Capsule())
+                                }
+                                if let ver = status.version {
+                                    Text(ver).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                                }
+                            }
+                            if let bin = status.binaryPath {
+                                Text(bin).font(InterfaceTypography.code).foregroundStyle(.secondary).lineLimit(1)
+                            }
+                            if readyViaBYOK, let def = store.defaultCustomProvider {
+                                Text("已通过默认 BYOK「\(def.name)」就绪，可跳过官方 OAuth。")
+                                    .font(.caption).foregroundStyle(.green)
+                            } else {
+                                Text(status.authDetail).font(.caption).foregroundStyle(.secondary)
+                            }
+                            if !status.isInstalled {
+                                HStack(spacing: 6) {
+                                    Text(status.installCommand)
+                                        .font(InterfaceTypography.code)
+                                        .foregroundStyle(.cyan)
+                                        .textSelection(.enabled)
+                                        .lineLimit(1)
+                                    Button(copiedInstallCommandFor == status.provider ? "已复制" : "复制") {
+                                        CLIClipboard.copy(status.installCommand)
+                                        copiedInstallCommandFor = status.provider
+                                    }
+                                    .buttonStyle(.borderless).controlSize(.mini)
+                                }
+                            }
+                        }
+                        Spacer(minLength: 8)
+                        if status.isInstalled {
+                            Button(status.isAuthenticated ? "重新登录" : "引导官方登录") {
+                                Task { await store.launchCLILogin(status.provider) }
+                            }
+                            .buttonStyle(.borderedProminent).controlSize(.small)
+                        } else {
+                            Button("终端安装…") {
+                                pendingInstallProvider = status.provider
+                            }
+                            .buttonStyle(.borderedProminent).controlSize(.small)
+                        }
+                    }
+                    .padding(12)
+                    .background(Color.white.opacity(isSelected ? 0.08 : 0.04), in: RoundedRectangle(cornerRadius: 10))
+                    .overlay(RoundedRectangle(cornerRadius: 10).stroke(isSelected ? Color.accentColor.opacity(0.55) : Color.white.opacity(0.06)))
+                }
+
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("自定义 LLM Provider（BYOK · 可选）").font(.callout.weight(.semibold))
+                            Text("支持 DeepSeek、OpenRouter、Ollama、Anthropic、OpenAI 等；API Key 仅存 macOS Keychain。")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Button("配置 BYOK…") {
+                            editingBYOKProvider = nil
+                            showBYOKEditor = true
+                        }
+                        .buttonStyle(.bordered).controlSize(.small)
+                    }
+
+                    if store.customProviders.isEmpty {
+                        Text("尚未检测到已有 BYOK 配置。若你使用官方账号登录，可直接跳过；若想使用 DeepSeek / Ollama 等自备模型，点击右上角「配置 BYOK…」。")
+                            .font(.caption).foregroundStyle(.secondary)
+                    } else {
+                        Picker("默认 BYOK 配置", selection: Binding(
+                            get: { store.defaultCustomProvider?.id ?? "" },
+                            set: { next in
+                                Task { await store.setDefaultCustomProvider(id: next.isEmpty ? nil : next) }
+                            }
+                        )) {
+                            Text("不使用 BYOK（走 CLI 原生官方认证）").tag("")
+                            ForEach(store.customProviders) { provider in
+                                let readyText = store.isCustomProviderReady(provider) ? "已就绪" : "缺少 API Key"
+                                Text("\(provider.name) · \(provider.preset.displayName)（\(readyText)）").tag(provider.id)
+                            }
+                        }
+
+                        if let def = store.defaultCustomProvider {
+                            HStack(spacing: 8) {
+                                let ready = store.isCustomProviderReady(def)
+                                Image(systemName: ready ? "checkmark.seal.fill" : "exclamationmark.triangle.fill")
+                                    .foregroundStyle(ready ? .green : .orange)
+                                Text(ready
+                                     ? "已启用默认 BYOK：\(def.name)（\(def.trimmedBaseURL)）"
+                                     : "所选 BYOK「\(def.name)」尚未保存 Keychain API Key，请先编辑补填。")
+                                    .font(.caption)
+                                    .foregroundStyle(ready ? .green : .orange)
+                                    .lineLimit(1)
+                                Spacer()
+                                Button("编辑") {
+                                    editingBYOKProvider = def
+                                    showBYOKEditor = true
+                                }
+                                .buttonStyle(.borderless).controlSize(.small)
+                            }
+                        }
                     }
                 }
                 .padding(12)
                 .background(Color.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 10))
-            }
 
-            Picker("默认执行权限策略", selection: $store.permissionMode) {
-                ForEach(PermissionMode.allCases) { mode in Text(mode.title).tag(mode) }
+                Picker("默认执行权限策略", selection: $store.permissionMode) {
+                    ForEach(PermissionMode.allCases) { mode in Text(mode.title).tag(mode) }
+                }
+                .pickerStyle(.segmented)
             }
-            .pickerStyle(.segmented)
+            .padding(.trailing, 4)
         }
+        .frame(maxHeight: 420)
     }
 
     private var step2ModelPreference: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("第二步：选择优先使用的 CLI 引擎与默认模型").font(.headline)
-            Text("这里选好的模型会作为后续新建工作区和 Agent 的默认模型，每个 Agent 也可以随时单独改配。")
+            Text("这里选好的引擎与模型会作为后续新建工作区和 Agent 的默认配置，每个 Agent 也可以随时单独改配。")
                 .font(.caption).foregroundStyle(.secondary)
 
             Picker("默认 CLI 引擎", selection: $store.defaultProvider) {
                 ForEach(CLIProviderKind.allCases) { p in
-                    Text(p.isSupportedInV1 ? p.displayName : "\(p.displayName)（下阶段启用）").tag(p)
+                    Text(p.displayName).tag(p)
                 }
+            }
+
+            if let def = store.defaultCustomProvider, !def.trimmedWireModel.isEmpty {
+                HStack(spacing: 8) {
+                    Image(systemName: "sparkles").foregroundStyle(.cyan)
+                    Text("当前已启用全局默认 BYOK「\(def.name)」，运行时将优先使用 Wire Model：\(def.trimmedWireModel)")
+                        .font(.caption).foregroundStyle(.cyan)
+                }
+                .padding(10)
+                .background(Color.cyan.opacity(0.1), in: RoundedRectangle(cornerRadius: 8))
             }
 
             VStack(alignment: .leading, spacing: 6) {
@@ -203,7 +353,7 @@ struct CreateWorkspaceOnboardingView: View {
                 }
 
                 if selectedDefaultModelOption == AgentModelCatalog.customSentinel {
-                    TextField("输入自定义模型 ID（如 gemini-4-neon）", text: $customDefaultModel)
+                    TextField("输入自定义模型 ID（如 claude-sonnet-4-20250514 / deepseek-chat）", text: $customDefaultModel)
                         .textFieldStyle(.roundedBorder)
                         .onChange(of: customDefaultModel) { _, val in
                             let clean = val.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -369,7 +519,7 @@ struct CreateWorkspaceOnboardingView: View {
             Spacer()
             switch step {
             case 1:
-                let ready = selectedCLIStatus?.isInstalled == true && selectedCLIStatus?.isAuthenticated == true
+                let ready = isSelectedCLIReady
                 if !ready {
                     Button("暂时跳过继续") { errorMessage = ""; step = 2 }.buttonStyle(.bordered)
                 }

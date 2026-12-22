@@ -7,6 +7,7 @@ enum ProviderContractRegression {
         cliContracts()
         try await legacyMigrationAndProviderBinding(paths)
         try await keychainSecretStore()
+        try await supervisorMultiRuntimeAndBYOKResolution(paths)
     }
 
     private static func cliContracts() {
@@ -177,5 +178,105 @@ enum ProviderContractRegression {
 
         // Idempotent delete.
         try store.deleteAPIKey(for: providerID)
+    }
+
+    private actor RecordingAdapter: AgentRuntimeAdapter {
+        nonisolated let provider: CLIProviderKind
+        private var captured: [String: AgentTurnRequest] = [:]
+
+        init(provider: CLIProviderKind) {
+            self.provider = provider
+        }
+
+        func runTurn(
+            _ request: AgentTurnRequest,
+            onActivity: @escaping @Sendable (String) -> Void,
+            onLog: @escaping @Sendable (AgentLogRecord) async throws -> Void
+        ) async throws -> AgentTurnResult {
+            captured[request.agent.id] = request
+            return AgentTurnResult(replyText: "[NO_REPLY]", sessionID: nil, repliedThreadIDs: [], usages: [])
+        }
+
+        func cancel(agentID: String) async {}
+
+        func request(for agentID: String) -> AgentTurnRequest? {
+            captured[agentID]
+        }
+    }
+
+    private static func supervisorMultiRuntimeAndBYOKResolution(_ paths: WorkspacePaths) async throws {
+        let supRoot = paths.baseURL.appendingPathComponent("supervisor-byok-fixture", isDirectory: true)
+        let supPaths = WorkspacePaths(baseURL: supRoot)
+        try supPaths.ensureBaseDirs()
+        let projectDir = supRoot.appendingPathComponent("local-project", isDirectory: true)
+        try FileManager.default.createDirectory(at: projectDir, withIntermediateDirectories: true)
+
+        let db = try ChatDatabase(paths: supPaths)
+        let appLog = AppLogStore(paths: supPaths)
+        let logStore = AgentLogFileStore(paths: supPaths)
+        let git = GitWorktreeManager(db: db, paths: supPaths, appLog: appLog)
+        let keepAwake = PowerKeepAwake()
+        let secretStore = ProviderSecretStore(service: "com.sfmule.test.supervisor-byok.\(UUID().uuidString)")
+        let copilotAdapter = RecordingAdapter(provider: .copilot)
+        let claudeAdapter = RecordingAdapter(provider: .claude)
+
+        let supervisor = AgentSupervisor(
+            db: db, paths: supPaths, logStore: logStore, appLog: appLog, git: git, keepAwake: keepAwake,
+            adapters: [.copilot: copilotAdapter, .claude: claudeAdapter],
+            secretStore: secretStore
+        )
+
+        let ws = try await git.createLocalFolderWorkspace(folderPath: projectDir.path, explicitName: "MultiRuntimeTest")
+        let general = try await db.listChannels(workspaceID: ws.id).first!
+
+        let deepseek = CustomLLMProviderPreset.deepseek.makeDefaultConfig(id: "prov-ds-sup", name: "DeepSeek Global", isDefault: true)
+        let ollama = CustomLLMProviderPreset.ollama.makeDefaultConfig(id: "prov-ollama-sup", name: "Ollama Local", isDefault: false)
+        _ = try await db.upsertCustomProvider(deepseek)
+        _ = try await db.upsertCustomProvider(ollama)
+        let secret = "sk-sup-secret-\(UUID().uuidString)"
+        try secretStore.saveAPIKey(secret, for: deepseek.id)
+        defer { try? secretStore.deleteAPIKey(for: deepseek.id) }
+
+        let (copilotAgent, _) = try await db.createAgent(
+            workspaceID: ws.id, presetID: "engineer", username: "cop_default",
+            displayName: "Copilot Default", provider: .copilot, model: "gemini-4-neon",
+            instruction: "test", customProviderID: nil
+        )
+        let (claudeBoundAgent, _) = try await db.createAgent(
+            workspaceID: ws.id, presetID: "engineer", username: "claude_ollama",
+            displayName: "Claude Ollama", provider: .claude, model: "claude-sonnet-4-20250514",
+            instruction: "test", customProviderID: ollama.id
+        )
+        let (claudeNativeAgent, _) = try await db.createAgent(
+            workspaceID: ws.id, presetID: "engineer", username: "claude_native",
+            displayName: "Claude Native", provider: .claude, model: "claude-sonnet-4-20250514",
+            instruction: "test", customProviderID: CustomLLMProviderConfig.nativeSentinel
+        )
+
+        let msg = try await db.postMessage(
+            channelID: general.id, threadID: nil, replyToID: nil, authorID: ChatDatabase.localHumanID,
+            body: "@cop_default @claude_ollama @claude_native please check multi-runtime dispatch"
+        )
+        await supervisor.handleIncomingMessage(msg)
+
+        let deadline = Date().addingTimeInterval(5)
+        while Date() < deadline {
+            let r1 = await copilotAdapter.request(for: copilotAgent.id)
+            let r2 = await claudeAdapter.request(for: claudeBoundAgent.id)
+            let r3 = await claudeAdapter.request(for: claudeNativeAgent.id)
+            if r1 != nil && r2 != nil && r3 != nil { break }
+            try await Task.sleep(for: .milliseconds(50))
+        }
+
+        let copReq = await copilotAdapter.request(for: copilotAgent.id)
+        precondition(copReq?.customProviderConfig?.id == deepseek.id, "Copilot agent should inherit global default BYOK")
+        precondition(copReq?.customProviderAPIKey == secret, "Copilot agent should receive Keychain API key")
+
+        let claudeBoundReq = await claudeAdapter.request(for: claudeBoundAgent.id)
+        precondition(claudeBoundReq?.customProviderConfig?.id == ollama.id, "Claude agent should use explicitly bound Ollama profile")
+        precondition(claudeBoundReq?.customProviderAPIKey == nil, "Offline Ollama profile should have nil API key")
+
+        let claudeNativeReq = await claudeAdapter.request(for: claudeNativeAgent.id)
+        precondition(claudeNativeReq?.customProvider == nil, "Native sentinel agent should bypass global default BYOK")
     }
 }

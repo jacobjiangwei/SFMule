@@ -53,6 +53,7 @@ import Foundation
     private static func makeRequest(
         _ paths: WorkspacePaths,
         mode: String,
+        prompt: String = "implement claude adapter",
         existingSessionID: String? = nil,
         permissionMode: PermissionMode = .allowAll,
         model: String = "claude-sonnet-4-20250514",
@@ -77,7 +78,7 @@ import Foundation
             workspaceID: workspace, agent: member, config: config,
             channelID: "general", threadID: 6,
             workingDirectory: dir, agentHomeDirectory: agentHome,
-            prompt: "implement claude adapter", attachmentPaths: [],
+            prompt: prompt, attachmentPaths: [],
             existingSessionID: existingSessionID,
             mcpEndpointURL: "http://127.0.0.1:4175/mcp",
             permissionMode: permissionMode,
@@ -128,6 +129,13 @@ import Foundation
         let trace = traces[0]
         precondition(trace.args.contains("-p") && trace.args.contains("--output-format") && trace.args.contains("stream-json") && trace.args.contains("--verbose"))
         precondition(trace.args.contains("--dangerously-skip-permissions"))
+        precondition(Array(trace.args.suffix(2)) == ["--", "implement claude adapter"], "Prompt must be placed after `--` at tail of args")
+
+        // Verify a prompt starting with `-` is safely isolated after `--`.
+        let dashReq = try makeRequest(paths, mode: "dash-prompt", prompt: "- leading dash item\n--not-a-flag")
+        _ = try await adapter.runTurn(dashReq, onActivity: { _ in }, onLog: { _ in })
+        let dashTrace = try loadTraces(dashReq)[0]
+        precondition(Array(dashTrace.args.suffix(2)) == ["--", "- leading dash item\n--not-a-flag"], "Dash-prefixed prompt must follow `--`")
         let mcp = try XCTUnwrapLike(trace.mcpPayload?.mcpServers["sfmule"])
         precondition(mcp.type == "http" && mcp.url == "http://127.0.0.1:4175/mcp")
         precondition(mcp.headers["X-SFMule-Agent-Id"] == "agent-claude")
