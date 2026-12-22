@@ -11,6 +11,7 @@ struct AddAgentWizardView: View {
     @State private var displayName = ""
     @State private var username = ""
     @State private var provider: CLIProviderKind = .copilot
+    @State private var customProviderID = ""
     @State private var selectedModelOption = AgentModelCatalog.defaultModel
     @State private var customModel = ""
     @State private var instruction = ""
@@ -84,7 +85,7 @@ struct AddAgentWizardView: View {
                 HStack(spacing: 10) {
                     Picker("CLI provider", selection: $provider) {
                         ForEach(CLIProviderKind.allCases) { p in
-                            Text(p.isSupportedInV1 ? p.displayName : "\(p.displayName) (planned)").tag(p)
+                            Text(p.displayName).tag(p)
                         }
                     }
                     Picker("Model", selection: $selectedModelOption) {
@@ -95,6 +96,7 @@ struct AddAgentWizardView: View {
                         Text("Custom model ID…").tag(AgentModelCatalog.customSentinel)
                     }
                 }
+                CustomLLMProviderBindingPicker(store: store, selection: $customProviderID)
                 if selectedModelOption == AgentModelCatalog.customSentinel {
                     TextField("Enter a custom model ID", text: $customModel).textFieldStyle(.roundedBorder)
                 }
@@ -160,7 +162,8 @@ struct AddAgentWizardView: View {
         guard let id = await store.addAgent(
             presetID: usePreset ? presetID : nil, customRole: customRole,
             username: username, displayName: displayName,
-            provider: provider, model: resolvedModel, instruction: instruction
+            provider: provider, model: resolvedModel, instruction: instruction,
+            customProviderID: customProviderID.isEmpty ? nil : customProviderID
         ) else { errorMessage = store.statusBanner ?? String(localized: "Could not create the agent."); return }
         let extensions = AgentExtensions(paths: store.paths)
         do {

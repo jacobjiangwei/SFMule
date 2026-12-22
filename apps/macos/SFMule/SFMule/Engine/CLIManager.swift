@@ -16,7 +16,8 @@ actor CLIManager {
             return CLIHealthStatus(
                 provider: provider, binaryPath: nil, version: nil,
                 isInstalled: false, isAuthenticated: false,
-                authDetail: String(localized: "Install `\(provider.binaryName)` on this Mac first."), checkedAt: now
+                authDetail: String(localized: "Install `\(provider.binaryName)` on this Mac first (\(provider.installCommand))."),
+                checkedAt: now
             )
         }
         let verRes = try? await ShellRunner.run(executable: path, arguments: ["--version"], timeoutSeconds: 8)
@@ -29,6 +30,22 @@ actor CLIManager {
             provider: provider, binaryPath: path, version: version,
             isInstalled: true, isAuthenticated: authed, authDetail: detail, checkedAt: now
         )
+    }
+
+    nonisolated static func installCommand(for provider: CLIProviderKind) -> String {
+        provider.installCommand
+    }
+
+    nonisolated static func terminalAppleScript(for command: String) -> String {
+        let escaped = command
+            .replacingOccurrences(of: "\\", with: "\\\\")
+            .replacingOccurrences(of: "\"", with: "\\\"")
+        return """
+        tell application "Terminal"
+            activate
+            do script "\(escaped)"
+        end tell
+        """
     }
 
     private func probeAuth(provider: CLIProviderKind, binaryPath: String) async -> (Bool, String) {
@@ -45,14 +62,18 @@ actor CLIManager {
             if hasLocalConfig {
                 return (true, String(localized: "Found local Copilot CLI configuration (~/.copilot)."))
             }
-            return (false, String(localized: "No credentials found. Use Sign in with CLI to run copilot login."))
+            return (false, String(localized: "No credentials found. Sign in with CLI to run copilot login, or configure a BYOK provider."))
         case .claude:
             if let res = try? await ShellRunner.run(executable: binaryPath, arguments: ["auth", "status"], timeoutSeconds: 6),
                res.exitCode == 0 {
-                return (true, String(localized: "Found a Claude Code sign-in. Support is coming later."))
+                return (true, String(localized: "Found a Claude Code sign-in."))
             }
+            let hasConfigFile = FileManager.default.fileExists(atPath: "\(home)/.claude.json")
             let hasDir = FileManager.default.fileExists(atPath: "\(home)/.claude")
-            return (hasDir, hasDir ? String(localized: "Found ~/.claude. Support is coming later.") : String(localized: "Not signed in. Use the button below to run claude auth login in Terminal."))
+            if hasConfigFile || hasDir {
+                return (true, String(localized: "Found local Claude Code configuration (~/.claude)."))
+            }
+            return (false, String(localized: "Not signed in. Sign in with CLI to run claude auth login, or configure a custom Anthropic-compatible provider."))
         }
     }
 
@@ -66,12 +87,16 @@ actor CLIManager {
             let bin = ShellRunner.findBinary("claude") ?? "claude"
             cmd = "\(bin) auth login"
         }
-        let script = """
-        tell application "Terminal"
-            activate
-            do script "\(cmd.replacingOccurrences(of: "\"", with: "\\\""))"
-        end tell
-        """
+        await runInTerminal(cmd)
+    }
+
+    /// Launches Terminal to run the official install command after explicit user confirmation.
+    func launchOfficialInstall(provider: CLIProviderKind) async {
+        await runInTerminal(Self.installCommand(for: provider))
+    }
+
+    private func runInTerminal(_ command: String) async {
+        let script = Self.terminalAppleScript(for: command)
         _ = try? await ShellRunner.run(executable: "/usr/bin/osascript", arguments: ["-e", script], timeoutSeconds: 10)
     }
 }

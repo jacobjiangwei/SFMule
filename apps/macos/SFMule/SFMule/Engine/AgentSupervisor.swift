@@ -8,6 +8,7 @@ actor AgentSupervisor {
     private let git: GitWorktreeManager
     private let keepAwake: PowerKeepAwake
     private let adapters: [CLIProviderKind: any AgentRuntimeAdapter]
+    private let secretStore: ProviderSecretStore
     private let cliSessionsDirectory: URL
     private let maxAgentStreak: Int
     private var serverPort: UInt16 = 4175
@@ -29,11 +30,13 @@ actor AgentSupervisor {
         db: ChatDatabase, paths: WorkspacePaths, logStore: AgentLogFileStore, appLog: AppLogStore,
         git: GitWorktreeManager, keepAwake: PowerKeepAwake,
         adapters: [CLIProviderKind: any AgentRuntimeAdapter],
+        secretStore: ProviderSecretStore = ProviderSecretStore(),
         cliSessionsDirectory: URL = CopilotUsageJournal.sessionsDirectory,
         maxAgentStreak: Int = 24
     ) {
         self.db = db; self.paths = paths; self.logStore = logStore; self.appLog = appLog
         self.git = git; self.keepAwake = keepAwake; self.adapters = adapters
+        self.secretStore = secretStore
         self.cliSessionsDirectory = cliSessionsDirectory
         self.maxAgentStreak = max(1, maxAgentStreak)
     }
@@ -180,7 +183,7 @@ actor AgentSupervisor {
     private func executeTurn(agent: Member, config: AgentConfig, workspaceID: String, rootID: Int64, triggers: [ChatMessage]) async {
         guard let trigger = triggers.last else { return }
         guard let adapter = adapters[config.provider] else {
-            let msg = "\(config.provider.displayName) 适配器尚未启用（当前 v1 支持 Copilot CLI）。"
+            let msg = "\(config.provider.displayName) 适配器尚未注册。"
             updateState(agent.id, status: .error, activity: msg, error: msg)
             return
         }
@@ -244,11 +247,15 @@ actor AgentSupervisor {
                                               root: rootMsg, triggers: triggers, worktree: worktree, stack: stack)
             guard stopGenerations[agent.id, default: 0] == generation else { throw CancellationError() }
             let mcpURL = "http://127.0.0.1:\(serverPort)/mcp?agentId=\(agent.id)&workspaceId=\(workspaceID)&threadId=\(rootID)"
-            let usage = CopilotUsageCollector(directory: cliSessionsDirectory, db: db, appLog: appLog,
-                                              workspaceID: workspaceID, agentID: agent.id, threadID: rootID)
-            if let runtimeID = session.runtimeSessionID { await usage.bind(runtimeID, resuming: true) }
+            let customProviderConfig = try await db.resolveCustomProvider(for: config)
+            let resolvedCustomProvider = try secretStore.resolveProvider(customProviderConfig)
+            let usage: CopilotUsageCollector? = config.provider == .copilot
+                ? CopilotUsageCollector(directory: cliSessionsDirectory, db: db, appLog: appLog,
+                                        workspaceID: workspaceID, agentID: agent.id, threadID: rootID)
+                : nil
+            if let usage, let runtimeID = session.runtimeSessionID { await usage.bind(runtimeID, resuming: true) }
             guard stopGenerations[agent.id, default: 0] == generation else { throw CancellationError() }
-            usageTask = Task { await usage.follow() }
+            if let usage { usageTask = Task { await usage.follow() } }
             var seenAttachments = Set<String>()
             let attachmentPaths = triggers.flatMap(\.attachments).map(\.localPath).filter { seenAttachments.insert($0).inserted }
             let req = AgentTurnRequest(
@@ -262,8 +269,9 @@ actor AgentSupervisor {
                 },
                 onSessionID: { [logStore] runtimeID in
                     try await logStore.bindSession(runtimeID, sessionID: session.id, workspaceID: workspaceID, agentID: agent.id)
-                    await usage.bind(runtimeID)
-                }
+                    if let usage { await usage.bind(runtimeID) }
+                },
+                customProvider: resolvedCustomProvider
             )
             let result = try await adapter.runTurn(
                 req,
@@ -280,7 +288,8 @@ actor AgentSupervisor {
             if let sid = result.sessionID {
                 try await logStore.bindSession(sid, sessionID: session.id, workspaceID: workspaceID, agentID: agent.id)
             }
-            if await !usage.hasSamples {
+            let hasUsageSamples = if let usage { await usage.hasSamples } else { false }
+            if !hasUsageSamples {
                 let fallback = result.usages.filter(\.hasReportedValues)
                     .map { CopilotUsageSample(key: nil, date: Date(), usage: $0) }
                 do {

@@ -49,17 +49,18 @@ actor CopilotACPAdapter {
         }).sorted() {
             args += ["--add-dir", directory]
         }
+        let processEnv = try CopilotBYOKEnvironment.processEnvironment(for: request)
+        let safeActivity: @Sendable (String) -> Void = { text in
+            onActivity(CopilotBYOKEnvironment.redact(text, provider: request.customProvider))
+        }
+        let safeLog: @Sendable (AgentLogRecord) async throws -> Void = { record in
+            try await onLog(CopilotBYOKEnvironment.redact(record, provider: request.customProvider))
+        }
         let process = Process()
         process.executableURL = URL(fileURLWithPath: cliPath)
         process.arguments = args
         process.currentDirectoryURL = request.workingDirectory
-        process.environment = ShellRunner.enrichedEnvironment(extra: [
-            "COPILOT_PLUGIN_DIR_ONLY": "true",
-            "COPILOT_SKILLS_DIRS": [
-                request.agentHomeDirectory.appendingPathComponent("skills").path,
-                request.agentHomeDirectory.appendingPathComponent("copilot/skills").path,
-            ].joined(separator: ","),
-        ])
+        process.environment = processEnv
         let input = Pipe(), output = Pipe(), errors = Pipe()
         process.standardInput = input
         process.standardOutput = output
@@ -86,7 +87,7 @@ actor CopilotACPAdapter {
         ]))
         return try await exchange(
             wire: wire, request: request, prompt: prompt, resumeSessionID: resumeSessionID,
-            onSessionID: onSessionID, onActivity: onActivity, onLog: onLog
+            onSessionID: onSessionID, onActivity: safeActivity, onLog: safeLog
         )
     }
 
@@ -152,9 +153,11 @@ actor CopilotACPAdapter {
             }
             guard let id = message["id"] as? Int else { continue }
             if let error = message["error"] as? [String: Any] {
-                throw StoreError.invalid(error["message"] as? String ?? "ACP 请求失败")
+                let rawMessage = error["message"] as? String ?? "ACP 请求失败"
+                throw StoreError.invalid(CopilotBYOKEnvironment.redact(rawMessage, provider: request.customProvider))
             }
             let result = message["result"] as? [String: Any] ?? [:]
+            let resolvedModel = CopilotBYOKEnvironment.resolvedModel(for: request)
             switch id {
             case 1:
                 var params: [String: Any] = ["cwd": request.workingDirectory.path, "mcpServers": []]
@@ -168,7 +171,7 @@ actor CopilotACPAdapter {
                                          "会话\(resumeSessionID == nil ? "启动" : "恢复") (\(sessionID.prefix(8)))", nil))
                 try wire.send(Self.request(3, "session/set_model", [
                     "sessionId": sessionID,
-                    "modelId": request.config.model.isEmpty ? AgentModelCatalog.defaultModel : request.config.model,
+                    "modelId": resolvedModel,
                 ]))
             case 3:
                 guard let sessionID else { throw StoreError.invalid("ACP 会话丢失") }
@@ -187,7 +190,8 @@ actor CopilotACPAdapter {
                 let tokensIn = (usage["inputTokens"] as? NSNumber)?.intValue ?? 0
                 let tokensOut = (usage["outputTokens"] as? NSNumber)?.intValue ?? 0
                 let recorded = AgentTurnUsage(
-                    model: request.config.model, inputTokens: tokensIn, outputTokens: tokensOut,
+                    model: request.customProvider == nil ? request.config.model : resolvedModel,
+                    inputTokens: tokensIn, outputTokens: tokensOut,
                     cacheReadTokens: (usage["cachedReadTokens"] as? NSNumber)?.intValue ?? 0,
                     cacheWriteTokens: (usage["cachedWriteTokens"] as? NSNumber)?.intValue ?? 0,
                     reasoningTokens: (usage["thoughtTokens"] as? NSNumber)?.intValue ?? 0,
@@ -199,7 +203,8 @@ actor CopilotACPAdapter {
             }
         }
         try Task.checkCancellation()
-        throw StoreError.invalid("ACP 连接提前关闭：\(wire.errorText.prefix(300))")
+        let errDetail = String(CopilotBYOKEnvironment.redact(wire.errorText, provider: request.customProvider).prefix(300))
+        throw StoreError.invalid("ACP 连接提前关闭：\(errDetail)")
     }
 
     private func answerPermission(

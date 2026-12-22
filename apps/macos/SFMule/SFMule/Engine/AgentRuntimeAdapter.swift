@@ -15,6 +15,10 @@ nonisolated struct AgentTurnRequest: Sendable {
     let permissionMode: PermissionMode
     let requestPermission: @Sendable (AgentPermissionRequest) async -> String?
     var onSessionID: (@Sendable (String) async throws -> Void)? = nil
+    var customProvider: ResolvedCustomLLMProvider? = nil
+
+    var customProviderConfig: CustomLLMProviderConfig? { customProvider?.config }
+    var customProviderAPIKey: String? { customProvider?.apiKey }
 
     var workspacePaths: WorkspacePaths {
         WorkspacePaths(baseURL: agentHomeDirectory.deletingLastPathComponent().deletingLastPathComponent()

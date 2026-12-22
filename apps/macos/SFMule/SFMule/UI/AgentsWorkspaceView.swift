@@ -19,6 +19,7 @@ struct AgentsWorkspaceView: View {
     @State private var customModelDraft = ""
     @State private var instructionDraft = ""
     @State private var providerDraft: CLIProviderKind = .copilot
+    @State private var customProviderDraft = ""
     @State private var enabledDraft = true
     @State private var selectedPlugins: Set<String> = []
     @State private var mcpChoices: [String] = []
@@ -101,7 +102,7 @@ struct AgentsWorkspaceView: View {
                                                 Text(agent.role).font(InterfaceTypography.metadata).padding(.horizontal, 6).padding(.vertical, 1)
                                                     .background(Color.purple.opacity(0.24), in: Capsule())
                                             }
-                                            Text("@\(agent.username)\(cfg.map { " · \($0.model)" } ?? "")")
+                                            Text("@\(agent.username)\(cfg.map { " · \($0.provider.rawValue) · \($0.model) · \(store.customProviderBindingLabel(for: $0.customProviderID))" } ?? "")")
                                                 .font(InterfaceTypography.metadata.monospaced()).foregroundStyle(.secondary).lineLimit(1)
                                             Text(live.status == .working ? live.activity : agent.bio)
                                                 .font(InterfaceTypography.secondary).foregroundStyle(.secondary).lineLimit(2)
@@ -247,9 +248,14 @@ struct AgentsWorkspaceView: View {
             LabeledContent("CLI provider") {
                 Picker("CLI provider", selection: $providerDraft) {
                     ForEach(CLIProviderKind.allCases) { p in
-                        Text(p.isSupportedInV1 ? p.displayName : String(localized: "\(p.displayName) (planned)")).tag(p)
+                        Text(p.displayName).tag(p)
                     }
                 }.labelsHidden().frame(maxWidth: 280)
+            }
+            LabeledContent("LLM Provider (BYOK)") {
+                CustomLLMProviderBindingPicker(store: store, selection: $customProviderDraft)
+                    .labelsHidden()
+                    .frame(maxWidth: 280)
             }
             LabeledContent("Model") {
                 Picker("Model", selection: $selectedModelOption) {
@@ -264,6 +270,7 @@ struct AgentsWorkspaceView: View {
                 Button("Save configuration") {
                     var updated = config
                     updated.provider = providerDraft
+                    updated.customProviderID = customProviderDraft.isEmpty ? nil : customProviderDraft
                     updated.model = selectedModelOption == AgentModelCatalog.customSentinel
                         ? (customModelDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? AgentModelCatalog.defaultModel : customModelDraft.trimmingCharacters(in: .whitespacesAndNewlines))
                         : selectedModelOption
@@ -344,6 +351,7 @@ struct AgentsWorkspaceView: View {
 
     private func syncDraft(_ config: AgentConfig) {
         providerDraft = config.provider
+        customProviderDraft = config.customProviderID ?? ""
         if AgentModelCatalog.contains(config.model) {
             selectedModelOption = config.model; customModelDraft = ""
         } else {
