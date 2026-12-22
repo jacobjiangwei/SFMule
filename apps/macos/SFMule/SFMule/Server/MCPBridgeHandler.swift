@@ -31,11 +31,23 @@ actor MCPBridgeHandler {
         switch method {
         case "initialize":
             let proto = (params["protocolVersion"] as? String) ?? "2025-03-26"
-            return (200, rpcResult(id: id!, result: [
+            let skipInstructions = headers["x-sfmule-skip-instructions"] == "1" || query["skipInstructions"] == "1"
+            var result: [String: Any] = [
                 "protocolVersion": proto,
                 "capabilities": ["tools": [:]],
                 "serverInfo": ["name": "sfmule-local", "version": "0.1.0"],
-            ]))
+            ]
+            if !skipInstructions {
+                let agentID = headers["x-sfmule-agent-id"] ?? query["agentId"] ?? ""
+                let wsID = headers["x-sfmule-workspace-id"] ?? query["workspaceId"] ?? ""
+                let threadID = Int64(query["threadId"] ?? "") ?? 0
+                if let instructions = await AgentSystemPromptBuilder.build(
+                    db: db, paths: paths, workspaceID: wsID, agentID: agentID, threadID: threadID
+                ) {
+                    result["instructions"] = instructions
+                }
+            }
+            return (200, rpcResult(id: id!, result: result))
         case "tools/list":
             let wsID = headers["x-sfmule-workspace-id"] ?? query["workspaceId"] ?? ""
             let ws = wsID.isEmpty ? nil : (try? await db.listWorkspaces().first(where: { $0.id == wsID }))
@@ -136,14 +148,15 @@ actor MCPBridgeHandler {
                 let body = (args["body"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
                 let images = try await imageAttachments(args["imagePaths"] as? [String] ?? [], workspaceID: workspaceID, agentID: agentID, threadID: tid)
                 guard !body.isEmpty || !images.isEmpty else { throw StoreError.invalid("回复内容或图片不能为空") }
-                if members.contains(where: { $0.id == agentID && $0.role.lowercased() == "qa" }),
+                if members.contains(where: { $0.id == agentID && DeliveryGateEngine.isQARole($0.role) }),
                    DeliveryGateEngine.isSignOffText(body),
                    images.isEmpty,
                    let ws = try await db.listWorkspaces().first(where: { $0.id == workspaceID }),
                    let scope = await resolveWorkingDirectory(workspace: ws, threadID: tid) {
                     let diff = await WorkspaceDiffEngine.inspect(directory: scope.dir, baseBranch: scope.baseBranch)
                     let history = try await db.listMessages(channelID: ch, threadID: tid, limit: 80).messages
-                    let gate = DeliveryGateEngine.evaluateQASignOff(diff: diff, messages: history, qaAgentID: agentID)
+                    let implementerIDs = DeliveryGateEngine.implementerIDs(in: members)
+                    let gate = DeliveryGateEngine.evaluateQASignOff(diff: diff, messages: history, qaAgentID: agentID, implementerIDs: implementerIDs)
                     if !gate.passed { throw StoreError.invalid(gate.reason) }
                 }
                 let msg = try await db.postMessage(channelID: ch, threadID: tid, replyToID: tid, authorID: agentID, body: body, attachments: images)
@@ -168,7 +181,7 @@ actor MCPBridgeHandler {
                         "changedFileCount": diff?.files.count ?? 0,
                         "changedUIFiles": diff?.uiFiles.map(\.path) ?? [],
                         "activeWipCount": 0, "openPrCount": 0, "threads": [],
-                        "note": "当前为本地目录模式（无 Worktree/PR），全员共享同一目录，不自动 git commit/push。",
+                        "note": "当前为本地目录模式（默认不开分支/Worktree/PR），全员直接在原目录开发并验证，改完验收通过即交付主人体验，不自动 git commit/push。",
                     ]
                 }
                 let board = try await db.listWorktrees(workspaceID: workspaceID)
@@ -258,21 +271,27 @@ actor MCPBridgeHandler {
                 }
                 guard (args["qaVerdict"] as? String) == "SIGN-OFF" else { throw StoreError.invalid("仅接受 QA SIGN-OFF 合入") }
                 guard let wt = try await db.getWorktree(threadID: currentThreadID), wt.workspaceID == workspaceID else {
-                    throw StoreError.invalid("当前 Thread 尚无关联 PR")
+                    throw StoreError.invalid("当前 Thread 尚无关联 Worktree")
                 }
                 guard permissionMode == .allowAll else {
-                    throw StoreError.invalid("安全确认模式下请主人在 Thread 面板手动确认合入；全放行模式允许 QA 自动合入")
+                    throw StoreError.invalid("安全确认模式下请主人在 Thread 面板手动确认合入；全放行模式允许 Engineer 在 QA SIGN-OFF 后自动合入")
                 }
-                guard members.contains(where: { $0.id == agentID && $0.role.lowercased() == "qa" }) else {
-                    throw StoreError.invalid("仅 QA 可发起自动合入")
+                guard let caller = members.first(where: { $0.id == agentID }),
+                      DeliveryGateEngine.isEngineerRole(caller.role) else {
+                    throw StoreError.invalid("仅 Engineer 可发起合入；QA 仅负责独立验收并发布 SIGN-OFF，绝不替开发合代码")
                 }
                 let diff = await WorkspaceDiffEngine.inspect(directory: wt.worktreePath, baseBranch: wt.baseBranch)
                 let history = try await db.listMessages(channelID: wt.channelID, threadID: wt.threadID, limit: 80).messages
-                let gate = DeliveryGateEngine.evaluateQASignOff(diff: diff, messages: history, qaAgentID: agentID)
+                let qaIDs = Set(members.filter { DeliveryGateEngine.isQARole($0.role) }.map(\.id))
+                guard let qaVerdictMsg = history.last(where: { qaIDs.contains($0.authorID) && DeliveryGateEngine.isSignOffText($0.body) }) else {
+                    throw StoreError.invalid("尚未见到 QA 在该 Thread 的有效 SIGN-OFF")
+                }
+                let implementerIDs = DeliveryGateEngine.implementerIDs(in: members)
+                let gate = DeliveryGateEngine.evaluateQASignOff(diff: diff, messages: history, qaAgentID: qaVerdictMsg.authorID, implementerIDs: implementerIDs)
                 guard gate.passed else { throw StoreError.invalid(gate.reason) }
                 let (merged, warning) = try await git.mergeSignedOffPR(worktree: wt, workspace: ws)
                 onWorktreeMilestone?(currentThreadID)
-                return ["ok": true, "prUrl": merged.prURL ?? "", "warning": warning ?? ""]
+                return ["ok": true, "prUrl": merged.prURL ?? "", "mergedBranch": merged.branch, "warning": warning ?? ""]
             default:
                 return ["ok": false, "error": "Unknown tool: \(name)"]
             }
@@ -341,7 +360,7 @@ actor MCPBridgeHandler {
         ]
         if includePRTools {
             tools.append(["name": "workspace_submit_pr", "description": "全放行模式下将当前 Thread Worktree 的改动提交、推送并创建 GitHub PR；安全确认模式下请主人在 Thread 界面操作", "inputSchema": ["type": "object", "properties": ["title": ["type": "string"], "commitMessage": ["type": "string"]]]])
-            tools.append(["name": "workspace_merge_pr", "description": "QA SIGN-OFF 后 Squash 合入当前 Thread PR；安全确认模式需主人从界面手动执行", "inputSchema": ["type": "object", "required": ["qaVerdict"], "properties": ["qaVerdict": ["type": "string"]]]])
+            tools.append(["name": "workspace_merge_pr", "description": "由 Engineer 在获得 QA SIGN-OFF 后合入当前 Thread PR（或无远程时的本地分支）；安全确认模式需主人从界面手动执行", "inputSchema": ["type": "object", "required": ["qaVerdict"], "properties": ["qaVerdict": ["type": "string"]]]])
         }
         return tools
     }

@@ -9,6 +9,7 @@ nonisolated struct AgentTurnRequest: Sendable {
     let workingDirectory: URL
     let agentHomeDirectory: URL
     let prompt: String
+    var systemPrompt: String = ""
     let attachmentPaths: [String]
     let existingSessionID: String?
     let mcpEndpointURL: String

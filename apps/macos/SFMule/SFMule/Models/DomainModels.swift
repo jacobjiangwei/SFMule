@@ -269,15 +269,15 @@ nonisolated enum AgentRunStatus: String, Codable, Sendable {
 }
 
 nonisolated enum WorkspaceMode: String, Codable, CaseIterable, Identifiable, Sendable {
-    case gitWorktree
     case localFolder
+    case gitWorktree
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
-        case .gitWorktree: return String(localized: "Git repository (clone + worktrees)")
-        case .localFolder: return String(localized: "Local folder (no worktrees)")
+        case .localFolder: return String(localized: "Local folder (direct on main, recommended)")
+        case .gitWorktree: return String(localized: "Git branches (clone + worktree per thread)")
         }
     }
 }

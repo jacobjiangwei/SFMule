@@ -157,6 +157,9 @@ actor GitWorktreeManager {
             let commitRes = try await ShellRunner.run(executable: "git", arguments: ["-C", worktree.worktreePath, "commit", "-m", msg], timeoutSeconds: 30)
             guard commitRes.exitCode == 0 else { throw StoreError.invalid("提交失败：\(commitRes.stderr.prefix(200))") }
         }
+        guard await hasNetworkOrigin(repoPath: worktree.worktreePath) else {
+            throw StoreError.invalid("本地仓库未配置远程 GitHub 地址，无需创建远程 PR；改动已提交到分支 \(worktree.branch)，获得 QA SIGN-OFF 后可由 Engineer 调用 workspace_merge_pr 合入本地 \(worktree.baseBranch) 分支。")
+        }
         let pushRes = try await ShellRunner.run(executable: "git", arguments: ["-C", worktree.worktreePath, "push", "-u", "origin", worktree.branch], timeoutSeconds: 60)
         guard pushRes.exitCode == 0 else { throw StoreError.invalid("推送分支失败：\(pushRes.stderr.prefix(220))") }
         let prRes = try await ShellRunner.run(executable: "gh", arguments: ["pr", "create", "--head", worktree.branch, "--base", worktree.baseBranch, "--title", title, "--body", "Created from SFMule Thread #\(worktree.threadID)"], cwd: URL(fileURLWithPath: worktree.worktreePath), timeoutSeconds: 30)
@@ -174,42 +177,89 @@ actor GitWorktreeManager {
         guard workspace.usesWorktrees else {
             throw StoreError.invalid("本地目录模式不使用 Worktree/PR 合入")
         }
-        guard let number = worktree.prNumber, worktree.prState == "OPEN",
-              worktree.workspaceID == workspace.id, let repoPath = workspace.repoPath else {
-            throw StoreError.invalid("当前 Thread 没有可合并的 PR")
+        guard worktree.workspaceID == workspace.id, let repoPath = workspace.repoPath else {
+            throw StoreError.invalid("当前 Thread 尚无关联仓库")
         }
         let members = try await db.listMembers(workspaceID: workspace.id)
-        let qaIDs = Set(members.filter { $0.role.lowercased() == "qa" }.map(\.id))
+        let qaIDs = Set(members.filter { DeliveryGateEngine.isQARole($0.role) }.map(\.id))
         let page = try await db.listMessages(channelID: worktree.channelID, threadID: worktree.threadID, limit: 200)
         guard let verdict = page.messages.last(where: { qaIDs.contains($0.authorID) }),
-              verdict.body.split(separator: "\n").contains(where: {
-                  $0.trimmingCharacters(in: .whitespacesAndNewlines) == "SIGN-OFF"
-              }) else {
+              DeliveryGateEngine.isSignOffText(verdict.body) else {
             throw StoreError.invalid("尚未见到 QA 在该 Thread 的有效 SIGN-OFF")
         }
         let dir = worktree.worktreePath
         let before = await status(worktreePath: dir, baseBranch: worktree.baseBranch)
         guard before.clean else { throw StoreError.invalid("合入前 Worktree 有未提交改动") }
-        let fetch = try await ShellRunner.run(executable: "git", arguments: ["-C", dir, "fetch", "origin", worktree.baseBranch], timeoutSeconds: 60)
-        guard fetch.exitCode == 0 else { throw StoreError.invalid("更新基线失败：\(fetch.stderr.prefix(200))") }
-        let merge = try await ShellRunner.run(executable: "git", arguments: ["-C", dir, "merge", "--no-edit", "origin/\(worktree.baseBranch)"], timeoutSeconds: 60)
-        if merge.exitCode != 0 {
-            let abort = try await ShellRunner.run(executable: "git", arguments: ["-C", dir, "merge", "--abort"], timeoutSeconds: 15)
-            throw StoreError.invalid("合并基线失败：\(merge.stderr.prefix(200))；撤销结果 \(abort.exitCode)")
+
+        if let number = worktree.prNumber, worktree.prState == "OPEN" {
+            let fetch = try await ShellRunner.run(executable: "git", arguments: ["-C", dir, "fetch", "origin", worktree.baseBranch], timeoutSeconds: 60)
+            guard fetch.exitCode == 0 else { throw StoreError.invalid("更新基线失败：\(fetch.stderr.prefix(200))") }
+            let merge = try await ShellRunner.run(executable: "git", arguments: ["-C", dir, "merge", "--no-edit", "origin/\(worktree.baseBranch)"], timeoutSeconds: 60)
+            if merge.exitCode != 0 {
+                let abort = try await ShellRunner.run(executable: "git", arguments: ["-C", dir, "merge", "--abort"], timeoutSeconds: 15)
+                throw StoreError.invalid("合并基线失败：\(merge.stderr.prefix(200))；撤销结果 \(abort.exitCode)")
+            }
+            let push = try await ShellRunner.run(executable: "git", arguments: ["-C", dir, "push", "origin", worktree.branch], timeoutSeconds: 60)
+            guard push.exitCode == 0 else { throw StoreError.invalid("推送更新后的功能分支失败：\(push.stderr.prefix(200))") }
+            let result = try await ShellRunner.run(executable: "gh", arguments: ["pr", "merge", "\(number)", "--squash"], cwd: URL(fileURLWithPath: dir), timeoutSeconds: 90)
+            guard result.exitCode == 0 else { throw StoreError.invalid("合入 PR 失败：\(result.stderr.prefix(200))") }
+            let check = try await ShellRunner.run(executable: "gh", arguments: ["pr", "view", "\(number)", "--json", "state", "--jq", ".state"], cwd: URL(fileURLWithPath: dir), timeoutSeconds: 20)
+            guard check.exitCode == 0, check.stdout.trimmingCharacters(in: .whitespacesAndNewlines) == "MERGED" else {
+                throw StoreError.invalid("PR 合入状态尚未确认，请在 GitHub 检查后再处理")
+            }
+            var merged = worktree
+            merged.prState = "MERGED"; merged.updatedAt = Date()
+            let saved = try await db.upsertWorktree(merged)
+            let sync = try await ShellRunner.run(executable: "git", arguments: ["-C", repoPath, "pull", "--ff-only", "origin", worktree.baseBranch], timeoutSeconds: 60)
+            return (saved, sync.exitCode == 0 ? nil : "PR 已合入，但本地仓库同步失败：\(sync.stderr.prefix(200))")
         }
-        let push = try await ShellRunner.run(executable: "git", arguments: ["-C", dir, "push", "origin", worktree.branch], timeoutSeconds: 60)
-        guard push.exitCode == 0 else { throw StoreError.invalid("推送更新后的功能分支失败：\(push.stderr.prefix(200))") }
-        let result = try await ShellRunner.run(executable: "gh", arguments: ["pr", "merge", "\(number)", "--squash"], cwd: URL(fileURLWithPath: dir), timeoutSeconds: 90)
-        guard result.exitCode == 0 else { throw StoreError.invalid("合入 PR 失败：\(result.stderr.prefix(200))") }
-        let check = try await ShellRunner.run(executable: "gh", arguments: ["pr", "view", "\(number)", "--json", "state", "--jq", ".state"], cwd: URL(fileURLWithPath: dir), timeoutSeconds: 20)
-        guard check.exitCode == 0, check.stdout.trimmingCharacters(in: .whitespacesAndNewlines) == "MERGED" else {
-            throw StoreError.invalid("PR 合入状态尚未确认，请在 GitHub 检查后再处理")
+
+        guard worktree.prNumber == nil, worktree.prState != "MERGED" else {
+            throw StoreError.invalid("当前 Thread 没有可合并的 PR")
+        }
+        guard !(await hasNetworkOrigin(repoPath: dir)) else {
+            throw StoreError.invalid("当前 Thread 尚未创建远程 PR，请先调用 workspace_submit_pr 提交并创建 PR")
+        }
+        let repoStatus = try await ShellRunner.run(executable: "git", arguments: ["-C", repoPath, "status", "--porcelain"], timeoutSeconds: 15)
+        guard repoStatus.exitCode == 0, repoStatus.stdout.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            throw StoreError.invalid("合入前主仓库有未提交改动，请先清理主仓库")
+        }
+        let checkout = try await ShellRunner.run(executable: "git", arguments: ["-C", repoPath, "checkout", worktree.baseBranch], timeoutSeconds: 30)
+        guard checkout.exitCode == 0 else {
+            throw StoreError.invalid("切换到主分支 \(worktree.baseBranch) 失败：\(checkout.stderr.prefix(200))")
+        }
+        let localMerge = try await ShellRunner.run(
+            executable: "git",
+            arguments: ["-C", repoPath, "merge", "--no-ff", worktree.branch, "-m", "Merge Thread #\(worktree.threadID): \(worktree.branch)"],
+            timeoutSeconds: 60
+        )
+        if localMerge.exitCode != 0 {
+            let abort = try await ShellRunner.run(executable: "git", arguments: ["-C", repoPath, "merge", "--abort"], timeoutSeconds: 15)
+            throw StoreError.invalid("合并本地分支失败：\(localMerge.stderr.prefix(200))；撤销结果 \(abort.exitCode)")
         }
         var merged = worktree
         merged.prState = "MERGED"; merged.updatedAt = Date()
         let saved = try await db.upsertWorktree(merged)
-        let sync = try await ShellRunner.run(executable: "git", arguments: ["-C", repoPath, "pull", "--ff-only", "origin", worktree.baseBranch], timeoutSeconds: 60)
-        return (saved, sync.exitCode == 0 ? nil : "PR 已合入，但本地仓库同步失败：\(sync.stderr.prefix(200))")
+        return (saved, nil)
+    }
+
+    private func hasNetworkOrigin(repoPath: String) async -> Bool {
+        guard let res = try? await ShellRunner.run(
+            executable: "git",
+            arguments: ["-C", repoPath, "remote", "get-url", "origin"],
+            timeoutSeconds: 10
+        ), res.exitCode == 0 else { return false }
+        let url = res.stdout.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !url.isEmpty else { return false }
+        let lower = url.lowercased()
+        if lower.hasPrefix("http://") || lower.hasPrefix("https://") || lower.hasPrefix("ssh://") || lower.hasPrefix("git://") {
+            return true
+        }
+        if !url.hasPrefix("/"), !url.hasPrefix("~"), !lower.hasPrefix("file://"),
+           let colon = url.firstIndex(of: ":"), let at = url.firstIndex(of: "@"), at < colon {
+            return true
+        }
+        return false
     }
 
     func ensureThreadWorktree(workspace: Workspace, channelID: String, threadID: Int64, title: String) async throws -> ThreadWorktree? {

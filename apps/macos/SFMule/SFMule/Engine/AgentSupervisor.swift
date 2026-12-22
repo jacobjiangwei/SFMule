@@ -262,7 +262,7 @@ actor AgentSupervisor {
                 workspaceID: workspaceID, agent: agent, config: config,
                 channelID: trigger.channelID, threadID: rootID,
                 workingDirectory: workDir, agentHomeDirectory: homeDir,
-                prompt: built.prompt, attachmentPaths: attachmentPaths,
+                prompt: built.userPrompt, systemPrompt: built.systemPrompt, attachmentPaths: attachmentPaths,
                 existingSessionID: session.runtimeSessionID, mcpEndpointURL: mcpURL, permissionMode: permissionMode,
                 requestPermission: { [permissionHandler] request in
                     await permissionHandler?(agent.id, request)
@@ -306,7 +306,9 @@ actor AgentSupervisor {
                 if agent.role.lowercased() == "qa", DeliveryGateEngine.isSignOffText(trimmed) {
                     let diff = await WorkspaceDiffEngine.inspect(directory: workDir.path, baseBranch: worktree?.baseBranch)
                     let history = (try? await db.listMessages(channelID: trigger.channelID, threadID: rootID, limit: 80).messages) ?? []
-                    let gate = DeliveryGateEngine.evaluateQASignOff(diff: diff, messages: history, qaAgentID: agent.id)
+                    let members = (try? await db.listMembers(workspaceID: workspaceID)) ?? []
+                    let implementerIDs = DeliveryGateEngine.implementerIDs(in: members)
+                    let gate = DeliveryGateEngine.evaluateQASignOff(diff: diff, messages: history, qaAgentID: agent.id, implementerIDs: implementerIDs)
                     if !gate.passed {
                         await appLog.log("warn", scope: "agent.gate", "拦截 @\(agent.username) Thread #\(rootID) 无截图 SIGN-OFF：\(gate.reason)")
                         let scrubbed = trimmed.replacingOccurrences(of: #"(?im)^\s*[*`#\s]*SIGN-OFF\b.*$"#, with: "[SIGN-OFF 已拦截：缺少真实运行截图证据]", options: .regularExpression)
@@ -363,29 +365,28 @@ actor AgentSupervisor {
         ws: Workspace, agent: Member, config: AgentConfig, session: AgentSession,
         root: ChatMessage, triggers: [ChatMessage], worktree: ThreadWorktree?,
         stack: WorkspaceStackProfile
-    ) async throws -> (prompt: String, maxSeenMessageID: Int64) {
+    ) async throws -> (systemPrompt: String, userPrompt: String, maxSeenMessageID: Int64) {
         let latest = triggers.last ?? root
         let members = try await db.listMembers(workspaceID: ws.id)
         let byID = Dictionary(uniqueKeysWithValues: members.map { ($0.id, $0) })
-        func format(_ message: ChatMessage) -> String {
+        func format(_ message: ChatMessage, maxBodyChars: Int? = nil) -> String {
             let who = byID[message.authorID].map { "@\($0.username)" } ?? message.authorID
+            if let limit = maxBodyChars, message.body.count > limit {
+                return "[\(who) #\(message.id)]: \(message.body.prefix(limit))…（完整内容见共享原文 #\(message.id)）"
+            }
             return "[\(who) #\(message.id)]: \(message.body)"
         }
         let triggerIDs = Set(triggers.map(\.id))
         let triggerBlock: String = if triggers.count == 1 {
             "最新触发消息（#\(latest.id)）：\n\(format(latest))"
         } else {
-            "最新积压触发消息（共 \(triggers.count) 条，已合并为本回合一次处理）：\n" + triggers.map(format).joined(separator: "\n")
-        }
-        let wtLine: String = if let wt = worktree {
-            "当前 Thread 专属 Worktree：\(wt.worktreePath)（分支 \(wt.branch)）"
-        } else if ws.isLocalFolder, let dir = ws.workingDirectoryPath {
-            "当前为本地目录模式（无 Worktree，共享目录：\(dir)）：所有成员直接在该目录修改、编译与验证；严禁创建 Worktree/分支或调用提交/合入 PR 工具；除非主人明确要求否则禁止自动 git commit/push；多条 Thread 并发时请先划清不重叠的文件边界，避免互相覆盖。"
-        } else {
-            "当前为本地对话工作区"
+            "最新积压触发消息（共 \(triggers.count) 条，已合并为本回合一次处理）：\n" + triggers.map { format($0) }.joined(separator: "\n")
         }
         let projection = try? await db.syncThreadDocument(workspaceID: ws.id, channelID: latest.channelID, threadID: root.id)
-        let docPath = projection?.url.path ?? paths.threadMarkdownURL(ws.id, threadID: root.id).path
+        let systemPrompt = AgentSystemPromptBuilder.build(
+            workspace: ws, agent: agent, config: config, members: members,
+            threadID: root.id, worktree: worktree, stack: stack, paths: paths
+        )
         var maxSeenID = max(root.id, triggers.map(\.id).max() ?? root.id)
 
         if session.runtimeSessionID != nil {
@@ -397,47 +398,25 @@ actor AgentSupervisor {
             }
             let intermediate = unseen.filter { !triggerIDs.contains($0.id) }
             maxSeenID = max(maxSeenID, unseen.map(\.id).max() ?? 0)
-            let deltaSection = intermediate.isEmpty ? "" : "\n距你上次已读后的新增邮件（\(intermediate.count) 条）：\n"
-                + intermediate.map(format).joined(separator: "\n") + "\n"
-            let prompt = """
-            继续在工作区「\(ws.name)」邮件串 Thread #\(root.id) 以 @\(agent.username)（\(agent.role)）协作。\(wtLine)
-            共享线程原文（只读 Markdown，按需 view 行号精读，勿重复转述）：\(docPath)
-            提醒：直接输出正文即自动回复本 Thread；仅用裸 @username 唤醒此刻需接棒的 1–2 人（引用队友、预告后续阶段或转述主人历史拍板请写「主人」或反引号如 `@qa`/`@you`，不会唤醒）；交付给主人体验必附绝对路径与可直接运行的命令/URL；无需行动仅输出 [NO_REPLY]，禁纯收到/待命空帖。
-            \(deltaSection)
-            \(triggerBlock)
-            """
-            return (prompt, maxSeenID)
+            let deltaSection = intermediate.isEmpty ? "" : "距你上次已读后的新增消息（\(intermediate.count) 条）：\n"
+                + intermediate.map { format($0, maxBodyChars: 600) }.joined(separator: "\n") + "\n\n"
+            return (systemPrompt, "\(deltaSection)\(triggerBlock)", maxSeenID)
         }
 
-        let teamList = members.map { "- @\($0.username) (\($0.displayName) · \($0.role))" }.joined(separator: "\n")
         let replies = try await db.listMessages(channelID: latest.channelID, threadID: root.id, limit: 16).messages
         maxSeenID = max(maxSeenID, replies.map(\.id).max() ?? 0)
         let subject = root.body.components(separatedBy: .newlines).first(where: { !$0.trimmingCharacters(in: .whitespaces).isEmpty }) ?? root.body
         let tocBlock = projection?.compactTOC ?? "- #\(root.id) \(byID[root.authorID].map { "@\($0.username)" } ?? root.authorID): \(subject.prefix(80))"
         let trimmedRoot = root.body.count > 600 ? String(root.body.prefix(600)) + "…（完整首帖见原文文件）" : root.body
         let rootExcerpt = triggerIDs.contains(root.id) ? "" : "\n主题首帖（#\(root.id)）：\n\(trimmedRoot)\n"
-        let stackNote = stack.kind == .unknown ? "" : "\n自动探测技术栈：\(stack.summaryLine)" + (stack.recommendedSkills.isEmpty ? "" : "；已自动装配验证技能：\(stack.recommendedSkills.joined(separator: ", "))")
-        let prompt = """
-        你是 SFMule 工作区「\(ws.name)」中的 @\(agent.username)（\(agent.displayName) · \(agent.role)）。
-        角色指令：\(config.systemInstruction)
-        预设与个人技能：\(paths.agentHomeDir(ws.id, agentID: agent.id).appendingPathComponent("skills").path)。首轮先阅读 role-\(config.presetID)/SKILL.md（若有），再按任务选择其余技能；不把技能名当作已执行结果。
-        \(wtLine)\(stackNote)
-
-        共享上下文协议（Email + Chat 线程模型）：
-        - **共享原文（Single Source of Truth）**：本 Thread 完整历史已实时投影到只读文件 `\(docPath)`（顶部含每条消息的精确 `[Lstart-Lend]` 行号目录）。全员共享同一原文：需查前因后果、历史表格或 Spec 时直接用文件 `view` 工具读对应行号区间，绝不口头复述队友长文，最大化节省 Context。
-        - **写入与硬门禁**：直接输出正文即自动回复本 Thread #\(root.id)；需附截图/跨 Thread 同步/新开独立话题/查 Diff/跑构建时调用 MCP `sfmule` 工具。
-        - **精准唤醒**：仅在需要队友此刻立刻接棒行动时写不带反引号的裸 @username（只点当前步骤 1–2 人，派开发时勿提前点裸 @qa）；引用队友、预告后续阶段或转述主人历史决定时，写「主人」或反引号（如 `@qa`、`@you`），绝不写裸 `@you` 刷屏。
-        - **减少打扰与完整交付**：队内可定的 MVP 默认项直接推进，仅真需主人拍板/凭据/里程碑验收时汇总 ≤3 个带推荐默认项的问题写裸 @you；交付给主人体验必附绝对路径与可直接运行的命令或 URL；禁用防御性法务免责套话，无需行动仅输出 [NO_REPLY]（禁纯收到/待命空帖）。
-
-        团队成员：
-        \(teamList)
-
+        let userPrompt = """
+        [SFMule · \(ws.name) · @\(agent.username) · Thread #\(root.id)]
         邮件信封 · Thread #\(root.id)（\(subject.prefix(100))）近期消息目录（含原文行号）：
         \(tocBlock)
         \(rootExcerpt)
         \(triggerBlock)
         """
-        return (prompt, maxSeenID)
+        return (systemPrompt, userPrompt, maxSeenID)
     }
 
     private func updateActivity(agentID: String, laneKey: String, turnID: String, text: String) {

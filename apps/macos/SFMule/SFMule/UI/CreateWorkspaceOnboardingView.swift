@@ -11,7 +11,7 @@ struct CreateWorkspaceOnboardingView: View {
     @State private var customDefaultModel = ""
     @State private var selectedDefaultModelOption = AgentModelCatalog.defaultModel
 
-    @State private var workspaceMode: WorkspaceMode = .gitWorktree
+    @State private var workspaceMode: WorkspaceMode = .localFolder
     @State private var gitURL = ""
     @State private var localFolderPath = ""
     @State private var name = ""
@@ -364,9 +364,16 @@ struct CreateWorkspaceOnboardingView: View {
         }
     }
 
+    private var isLocalGitPathInput: Bool {
+        let trimmed = gitURL.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.hasPrefix("/") || trimmed.hasPrefix("~") || trimmed.lowercased().hasPrefix("file://")
+    }
+
     private var step3CreateWorkspace: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("Step 3: Create a workspace").font(.headline)
+            Text("Do you want agents to edit directly in your local folder, or create separate Git branches per thread?")
+                .font(.caption).foregroundStyle(.secondary)
             Picker("Workspace mode", selection: $workspaceMode) {
                 ForEach(WorkspaceMode.allCases) { mode in Text(mode.title).tag(mode) }
             }
@@ -375,7 +382,7 @@ struct CreateWorkspaceOnboardingView: View {
             .onChange(of: workspaceMode) { _, _ in errorMessage = "" }
 
             if workspaceMode == .gitWorktree {
-                Text("SFMule clones the repository into a managed folder. Each new thread gets its own Git worktree and branch, with support for creating and merging pull requests.")
+                Text("SFMule clones the repository into a managed folder and creates a separate Git branch and worktree for each thread, with PR creation and merge.")
                     .font(.caption).foregroundStyle(.secondary)
 
                 VStack(alignment: .leading, spacing: 6) {
@@ -386,6 +393,22 @@ struct CreateWorkspaceOnboardingView: View {
                         Button("Choose local repo…") { pickLocalRepo() }
                             .buttonStyle(.bordered).disabled(pendingClone)
                     }
+                }
+
+                if isLocalGitPathInput {
+                    HStack(spacing: 8) {
+                        Image(systemName: "lightbulb.fill").foregroundStyle(.yellow)
+                        Text("Tip: For local repositories, Local folder mode lets agents edit directly on your current branch (such as main) so you can run and verify changes immediately without extra branches or PRs.")
+                            .font(.caption).foregroundStyle(.secondary)
+                        Spacer(minLength: 8)
+                        Button("Use local folder") {
+                            localFolderPath = gitURL.trimmingCharacters(in: .whitespacesAndNewlines)
+                            workspaceMode = .localFolder
+                        }
+                        .buttonStyle(.bordered).controlSize(.small)
+                    }
+                    .padding(10)
+                    .background(Color.yellow.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
                 }
 
                 VStack(alignment: .leading, spacing: 6) {
@@ -430,7 +453,7 @@ struct CreateWorkspaceOnboardingView: View {
                     }
                 }
             } else {
-                Text("Work directly in one local folder. SFMule does not clone it, create worktrees or pull requests, or commit and push automatically. All threads share the folder.")
+                Text("Default for local development: work directly in your project folder (e.g. on main) so you can run and verify changes right away. SFMule does not clone it, create branches/worktrees/PRs, or commit and push automatically.")
                     .font(.caption).foregroundStyle(.secondary)
 
                 VStack(alignment: .leading, spacing: 6) {

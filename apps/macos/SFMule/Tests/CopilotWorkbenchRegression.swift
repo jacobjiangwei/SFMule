@@ -8,6 +8,7 @@ enum CopilotWorkbenchRegression {
         try await revealInFinderResolution(paths)
         try stackDetection(paths)
         try await diffAndHardGates(paths)
+        try await mergeRoleAuthorityAndLocalBranchMerge(paths)
         try await rolesAndStackSkills(paths)
     }
 
@@ -217,6 +218,81 @@ enum CopilotWorkbenchRegression {
         }
         precondition(qaPost != nil && qaPost!.body.contains("硬门禁拦截") && !DeliveryGateEngine.isSignOffText(qaPost!.body),
                      "Supervisor allowed unverified raw SIGN-OFF on UI change: \(qaPost?.body ?? "<nil>")")
+    }
+
+    private static func mergeRoleAuthorityAndLocalBranchMerge(_ paths: WorkspacePaths) async throws {
+        let fm = FileManager.default
+        let originRepo = paths.baseURL.deletingLastPathComponent()
+            .appendingPathComponent("sfmule-local-git-origin-\(UUID().uuidString.prefix(6))", isDirectory: true)
+        try fm.createDirectory(at: originRepo, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: originRepo) }
+
+        _ = try await ShellRunner.run(executable: "git", arguments: ["init", "-b", "main"], cwd: originRepo, timeoutSeconds: 15)
+        _ = try await ShellRunner.run(executable: "git", arguments: ["config", "user.email", "test@example.com"], cwd: originRepo, timeoutSeconds: 10)
+        _ = try await ShellRunner.run(executable: "git", arguments: ["config", "user.name", "Test"], cwd: originRepo, timeoutSeconds: 10)
+        try "struct AppView {}\n".write(to: originRepo.appendingPathComponent("AppView.swift"), atomically: true, encoding: .utf8)
+        _ = try await ShellRunner.run(executable: "git", arguments: ["add", "-A"], cwd: originRepo, timeoutSeconds: 10)
+        _ = try await ShellRunner.run(executable: "git", arguments: ["commit", "-m", "initial"], cwd: originRepo, timeoutSeconds: 15)
+
+        let db = try ChatDatabase(paths: paths)
+        let appLog = AppLogStore(paths: paths)
+        let git = GitWorktreeManager(db: db, paths: paths, appLog: appLog)
+        let ws = try await git.createWorkspaceWithClone(gitURL: originRepo.path, explicitName: "LocalGitRoleCheck")
+        let channel = try await db.listChannels(workspaceID: ws.id)[0]
+        let (eng, _) = try await db.createAgent(workspaceID: ws.id, presetID: "engineer", username: "engineer", displayName: "Engineer", provider: .copilot, model: "fixture", instruction: "")
+        let (qa, _) = try await db.createAgent(workspaceID: ws.id, presetID: "qa", username: "qa", displayName: "QA", provider: .copilot, model: "fixture", instruction: "")
+        let (arch, _) = try await db.createAgent(workspaceID: ws.id, presetID: "architect", username: "architect", displayName: "Architect", provider: .copilot, model: "fixture", instruction: "")
+
+        let root = try await db.postMessage(channelID: channel.id, authorID: ChatDatabase.localHumanID, body: "Ship feature")
+        let wt = try await git.ensureThreadWorktree(workspace: ws, channelID: channel.id, threadID: root.id, title: root.body)!
+        let wtURL = URL(fileURLWithPath: wt.worktreePath, isDirectory: true)
+        _ = try await ShellRunner.run(executable: "git", arguments: ["config", "user.email", "test@example.com"], cwd: wtURL, timeoutSeconds: 10)
+        _ = try await ShellRunner.run(executable: "git", arguments: ["config", "user.name", "Test"], cwd: wtURL, timeoutSeconds: 10)
+        try "struct AppView { let ready = true }\n".write(to: wtURL.appendingPathComponent("AppView.swift"), atomically: true, encoding: .utf8)
+        _ = try await ShellRunner.run(executable: "git", arguments: ["add", "-A"], cwd: wtURL, timeoutSeconds: 10)
+        _ = try await ShellRunner.run(executable: "git", arguments: ["commit", "-m", "implement AppView"], cwd: wtURL, timeoutSeconds: 15)
+        let pngURL = wtURL.appendingPathComponent("qa-check.png")
+        try Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]).write(to: pngURL)
+        _ = try await db.postMessage(channelID: channel.id, threadID: root.id, authorID: eng.id, body: "Ready for @qa")
+
+        let mcp = MCPBridgeHandler(db: db, git: git, paths: paths)
+        await mcp.setPermissionMode(.allowAll)
+        func call(_ agentID: String, _ name: String, _ args: [String: Any]) async throws -> [String: Any] {
+            let body = try JSONSerialization.data(withJSONObject: ["jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": ["name": name, "arguments": args]])
+            let (_, data) = await mcp.handleRequest(body: body, query: ["agentId": agentID, "workspaceId": ws.id, "threadId": "\(root.id)"], headers: [:])
+            let resp = (try JSONSerialization.jsonObject(with: data) as? [String: Any]) ?? [:]
+            let text = (((resp["result"] as? [String: Any])?["content"] as? [[String: Any]])?.first?["text"] as? String) ?? "{}"
+            return (try JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any]) ?? [:]
+        }
+
+        // 1. Engineer cannot merge before QA SIGN-OFF.
+        let beforeSignOff = try await call(eng.id, "workspace_merge_pr", ["qaVerdict": "SIGN-OFF"])
+        precondition((beforeSignOff["ok"] as? Bool) == false && ((beforeSignOff["error"] as? String)?.contains("SIGN-OFF") == true),
+                     "Engineer merged without QA SIGN-OFF: \(beforeSignOff)")
+
+        // 2. QA posts SIGN-OFF with real screenshot, then removes temporary screenshot file.
+        let signOff = try await call(qa.id, "chat_reply_thread", [
+            "channelId": channel.id, "threadId": root.id,
+            "body": "SIGN-OFF\n请 @engineer 合入", "imagePaths": ["qa-check.png"],
+        ])
+        precondition((signOff["ok"] as? Bool) == true, "QA SIGN-OFF failed: \(signOff)")
+        try? fm.removeItem(at: pngURL)
+
+        // 3. Architect posts follow-up comment after QA SIGN-OFF (must NOT invalidate QA screenshot!).
+        _ = try await db.postMessage(channelID: channel.id, threadID: root.id, authorID: arch.id, body: "请 @engineer 合并")
+
+        // 4. QA is FORBIDDEN from merging code!
+        let qaMerge = try await call(qa.id, "workspace_merge_pr", ["qaVerdict": "SIGN-OFF"])
+        precondition((qaMerge["ok"] as? Bool) == false && ((qaMerge["error"] as? String)?.contains("仅 Engineer 可发起合入") == true),
+                     "QA was allowed to merge code: \(qaMerge)")
+
+        // 5. Engineer CAN merge the signed-off branch cleanly into local main even without a GitHub remote.
+        let engMerge = try await call(eng.id, "workspace_merge_pr", ["qaVerdict": "SIGN-OFF"])
+        precondition((engMerge["ok"] as? Bool) == true, "Engineer failed to merge signed-off local branch: \(engMerge)")
+        let mergedContent = try String(contentsOf: URL(fileURLWithPath: ws.repoPath!).appendingPathComponent("AppView.swift"), encoding: .utf8)
+        precondition(mergedContent.contains("let ready = true"), "Merged main repo missing branch commit")
+        let updatedWT = try await db.getWorktree(threadID: root.id)
+        precondition(updatedWT?.prState == "MERGED", "Worktree prState not marked MERGED")
     }
 
     private static func rolesAndStackSkills(_ paths: WorkspacePaths) async throws {

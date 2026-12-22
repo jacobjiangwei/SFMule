@@ -1371,6 +1371,16 @@
         }
       }
     },
+    "Default for local development: work directly in your project folder (e.g. on main) so you can run and verify changes right away. SFMule does not clone it, create branches/worktrees/PRs, or commit and push automatically.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本地开发默认模式：直接在项目目录（如 main）修改与验证，改完即可直接运行检查；不克隆仓库、不开分支/Worktree/PR，也不会自动 commit 或 push。"
+          }
+        }
+      }
+    },
     "Default model and setup": {
       "localizations": {
         "zh-Hans": {
@@ -1557,6 +1567,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "显示名（留空取默认）"
+          }
+        }
+      }
+    },
+    "Do you want agents to edit directly in your local folder, or create separate Git branches per thread?": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本地开发默认直接修改当前目录，方便即时运行验证；如确实需要为每条话题隔离分支，再选 Git 分支模式。"
           }
         }
       }
@@ -1897,6 +1917,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Gemini 4 Neon（默认 · 强推理/架构编码）"
+          }
+        }
+      }
+    },
+    "Git branches (clone + worktree per thread)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Git 分支隔离（克隆 + 每话题独立 Worktree）"
           }
         }
       }
@@ -2287,6 +2317,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "本地目录"
+          }
+        }
+      }
+    },
+    "Local folder (direct on main, recommended)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本地目录（直接在 main 开发，推荐）"
           }
         }
       }
@@ -3481,6 +3521,16 @@
         }
       }
     },
+    "SFMule clones the repository into a managed folder and creates a separate Git branch and worktree for each thread, with PR creation and merge.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SFMule 会把仓库克隆到托管目录，并为每条话题创建独立 Git 分支与 Worktree，支持提交和合并 PR。"
+          }
+        }
+      }
+    },
     "SFMule clones the repository into a managed folder. Each new thread gets its own Git worktree and branch, with support for creating and merging pull requests.": {
       "localizations": {
         "zh-Hans": {
@@ -4221,6 +4271,16 @@
         }
       }
     },
+    "Tip: For local repositories, Local folder mode lets agents edit directly on your current branch (such as main) so you can run and verify changes immediately without extra branches or PRs.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "提示：本地仓库使用「本地目录」模式可直接基于 main 开发并立即运行验证，无需额外建分支或走 PR 合入。"
+          }
+        }
+      }
+    },
     "Toggle the changes and activity inspector": {
       "localizations": {
         "zh-Hans": {
@@ -4347,6 +4407,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "补录失败：%@"
+          }
+        }
+      }
+    },
+    "Use local folder": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "改用本地目录"
           }
         }
       }

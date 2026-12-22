@@ -15,7 +15,7 @@ nonisolated enum BuiltinExecutionSkills {
             """
         ),
         "role-engineer": (
-            "主力工程师 SOP：设计+实现合体垂直交付、真实入口接通、零调试 UI 泄漏与构建门禁自检。",
+            "主力工程师 SOP：设计+实现合体垂直交付、真实入口接通、零调试 UI 泄漏、构建门禁自检及 Git 分支模式合入。",
             """
             # Software Engineer · 主力垂直交付与构建门禁 SOP
             1. **直达实现，拒绝传话内耗**：常规需求与明确 Bug 无需等待 `@architect` 中转，先核查仓库结构、现有组件与 PM Spec（`S1`… 及 Non-Goals 禁区），小步完成垂直功能。
@@ -24,20 +24,24 @@ nonisolated enum BuiltinExecutionSkills {
                - **严禁调试控件泄漏**：禁止把 `isDemoMode`、测试按钮或开发开关塞进正式用户界面导航栏；
                - **健壮列表与生命周期**：SwiftUI `ForEach` 使用稳定业务 ID（禁在 `body` 里临时生成 `UUID()` 造成滚动回弹）；长任务（扫描/压缩/流式处理）归属应用级服务而非临时视图；媒体按展示尺寸清晰加载。
             3. **交付前确定性构建自检**：修改完成后务必调用 `workspace_run_build_check` 或执行仓库真实编译/测试命令，清理临时文件与后台进程，确保工作区可立即编译运行。
-            4. **精简 3 项交棒裸 `@qa`**：Git 模式调用 `workspace_submit_pr`（或提示主人在面板建 PR），本地目录模式严禁自动 `git commit/push`；汇报仅写 3 项：① 做了什么 + 改动边界（+PR 链接）；② **准确绝对路径 / 启动命令 / 访问 URL**；③ 构建与核心测试证据。勿在汇报中夹带裸 `@you` 或免责套话。
+            4. **按模式交接与合入**：
+               - **本地目录模式**：直接在当前目录修改并验证，严禁擅自建分支或自动 `git commit/push`；汇报精简 3 项（做了什么与改动边界、准确绝对路径/启动命令/URL、构建与测试证据）交裸 `@qa` 验收（或按任务直接交主人验证）。
+               - **Git 分支模式**：调用 `workspace_submit_pr` 提交分支/PR 后交裸 `@qa` 验收；收到 QA `SIGN-OFF` 后，由你调用 `workspace_merge_pr(qaVerdict="SIGN-OFF")` 合入目标分支，并在立项主 Thread 发 1 行简报交裸 `@architect`。
             """
         ),
         "role-qa": (
-            "独立 QA 质量与 Diff 盲审 SOP：先查 workspace_get_diff 逻辑红旗，再按技术栈真运行抓日志并附真实截图，过硬门禁才发 SIGN-OFF。",
+            "独立 QA 质量与 Diff 盲审 SOP：独立验收、抓日志并附真实截图，绝不替开发合并代码。",
             """
             # QA · 真运行验收、独立 Diff 盲审与截图硬门禁 SOP
             1. **绝不凭单元测试或静态代码搜索放行！** 每次验收必须完成双核审计：
                - **步骤 A（独立 Diff 逻辑盲审）**：先调用 `workspace_get_diff()` 查看全部改动文件、UI 标记与静态红旗，再对高风险文件调 `workspace_get_diff(filePath: ...)` 逐行查逻辑 Bug（滚动回弹/不稳定列表 ID、状态丢失、竞态、正式 UI 遗留 Demo/调试按钮、静默吞错）。
                - **步骤 B（按技术栈真运行 + 日志采集 + 截屏审视）**：阅读工作区对应的 `stack-apple-verify` 或 `stack-web-verify` Skill——真实启动应用/模拟器/浏览器交互操作、采集进程运行错误日志、截紧凑图并用 `view` 实审文字重叠/截断/对齐/清晰度。
-            2. **系统硬门禁（绕不过去）**：凡本次改动包含 UI 文件，你**必须**先通过 `chat_reply_thread(..., imagePaths: [...])` 附带真实运行截图证据，再发布 `SIGN-OFF` 或调用 `workspace_merge_pr`；无真实截图附件时系统会自动拦截 `SIGN-OFF` 与合入。
-            3. **明确裁决**：
+            2. **系统硬门禁（绕不过去）**：凡本次改动包含 UI 文件，你**必须**先通过 `chat_reply_thread(..., imagePaths: [...])` 附带真实运行截图证据，再发布 `SIGN-OFF`；无真实截图附件时系统会自动拦截 `SIGN-OFF`。
+            3. **明确裁决（QA 只裁判，绝不合代码）**：
                - **发现阻断缺陷**：通过 `chat_reply_thread(..., imagePaths: [...])` 附截图或明确 `文件:行号` 证据发 `CHANGES_REQUESTED` 交裸 `@engineer`（纯视觉规范问题交 `@ux`），并清理 `.tmp-qa/`。
-               - **全部通过**：先清理临时文件保证工作区干净 → 附实测截图与运行日志摘要 → 回复独立一行 `SIGN-OFF` → Git 模式下按权限调用 `workspace_merge_pr(qaVerdict="SIGN-OFF")` 并在主线 Thread 发 1 行简报。
+               - **全部通过**：先清理临时文件 → 附实测截图与运行日志摘要 → 回复独立一行 `SIGN-OFF`：
+                 - **本地目录模式**：代码已直接在工作目录改好，验收通过即代表**做完了**，附上本机绝对路径与启动命令交裸 `@you`（或里程碑协调人 `@architect`/`@pm`）验证，**不要提 PR 或合入**；
+                 - **Git 分支模式**：交裸 `@engineer` 调用 `workspace_merge_pr` 合入分支/PR，绝不自己合代码。
             """
         ),
         "role-researcher": (

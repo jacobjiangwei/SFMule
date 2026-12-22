@@ -99,6 +99,7 @@ actor ClaudeCodeAdapter: AgentRuntimeAdapter {
 
         let effectivePrompt = Self.buildPrompt(prompt, attachmentPaths: request.attachmentPaths)
         let effectiveModel = Self.resolvedModel(for: request)
+        let trimmedSystemPrompt = request.systemPrompt.trimmingCharacters(in: .whitespacesAndNewlines)
         var args = [
             "-p",
             "--output-format", "stream-json",
@@ -106,6 +107,9 @@ actor ClaudeCodeAdapter: AgentRuntimeAdapter {
             "--mcp-config", mcpConfigURL.path,
             "--add-dir", request.agentHomeDirectory.path,
         ]
+        if !trimmedSystemPrompt.isEmpty {
+            args += ["--append-system-prompt", trimmedSystemPrompt]
+        }
         if let model = effectiveModel {
             args += ["--model", model]
         }
@@ -215,15 +219,19 @@ actor ClaudeCodeAdapter: AgentRuntimeAdapter {
     }
 
     nonisolated static func writeTemporaryMCPConfig(for request: AgentTurnRequest) throws -> URL {
+        var headers: [String: String] = [
+            "X-SFMule-Agent-Id": request.agent.id,
+            "X-SFMule-Workspace-Id": request.workspaceID,
+        ]
+        if !request.systemPrompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            headers["X-SFMule-Skip-Instructions"] = "1"
+        }
         let mcpConfig: [String: Any] = [
             "mcpServers": [
                 "sfmule": [
                     "type": "http",
                     "url": request.mcpEndpointURL,
-                    "headers": [
-                        "X-SFMule-Agent-Id": request.agent.id,
-                        "X-SFMule-Workspace-Id": request.workspaceID,
-                    ],
+                    "headers": headers,
                 ],
             ],
         ]
