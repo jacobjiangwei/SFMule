@@ -15,6 +15,21 @@ nonisolated struct BuildCheckResult: Equatable, Sendable {
 }
 
 nonisolated enum DeliveryGateEngine {
+    static func isQARole(_ role: String) -> Bool {
+        let lower = role.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        return lower == "qa" || lower.hasPrefix("qa ") || lower.hasSuffix(" qa") || lower.contains("质量")
+    }
+
+    static func isEngineerRole(_ role: String) -> Bool {
+        guard !isQARole(role) else { return false }
+        let lower = role.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        return lower.contains("engineer") || lower.contains("developer") || lower.contains("开发") || lower.contains("工程")
+    }
+
+    static func implementerIDs(in members: [Member]) -> Set<String> {
+        Set(members.filter { $0.kind == .agent && isEngineerRole($0.role) }.map(\.id))
+    }
+
     static func isSignOffText(_ body: String) -> Bool {
         body.components(separatedBy: .newlines).contains { line in
             let cleaned = line.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -28,15 +43,21 @@ nonisolated enum DeliveryGateEngine {
     static func evaluateQASignOff(
         diff: WorkspaceDiffSnapshot,
         messages: [ChatMessage],
-        qaAgentID: String
+        qaAgentID: String,
+        implementerIDs: Set<String>? = nil
     ) -> GateCheckResult {
         let uiPaths = diff.uiFiles.map(\.path)
         guard !uiPaths.isEmpty else {
             return GateCheckResult(passed: true, reason: "无 UI 文件改动，无需强制截图证据。", changedUIFiles: [])
         }
-        // Require real image evidence posted by QA AFTER the latest non-QA implementation message.
-        let latestImplID = messages.filter { $0.authorID != qaAgentID && $0.authorID != ChatDatabase.localHumanID }
-            .map(\.id).max() ?? 0
+        // Require real image evidence posted by QA AFTER the latest implementation message.
+        let scopedImplementers = (implementerIDs?.isEmpty == false) ? implementerIDs : nil
+        let latestImplID = messages.filter { msg in
+            if let scopedImplementers {
+                return scopedImplementers.contains(msg.authorID)
+            }
+            return msg.authorID != qaAgentID && msg.authorID != ChatDatabase.localHumanID
+        }.map(\.id).max() ?? 0
         let hasValidScreenshot = messages.contains { msg in
             msg.authorID == qaAgentID && msg.id > latestImplID && msg.attachments.contains { att in
                 att.mimeType.hasPrefix("image/") && FileManager.default.fileExists(atPath: att.localPath)

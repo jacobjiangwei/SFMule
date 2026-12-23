@@ -113,9 +113,9 @@ enum EmailThreadRegression {
             cliSessionsDirectory: paths.baseURL.appendingPathComponent("envelope-cli")
         )
         await supervisor.handleIncomingMessage(trigger)
-        let prompt = try await adapter.waitForPrompt()
+        let (prompt, systemPrompt) = try await adapter.waitForPrompts()
         let expectedPath = paths.threadMarkdownURL(wsID, threadID: root.id).path
-        precondition(prompt.contains(expectedPath), "Mail envelope missing shared thread Markdown path")
+        precondition(systemPrompt.contains(expectedPath), "System prompt missing shared thread Markdown path")
         precondition(prompt.contains("[L") && prompt.contains("Ready for @qa check"), "Mail envelope missing TOC line pointers or trigger")
         precondition(!prompt.contains("ANCIENT_VERBOSE_SPEC_BODY_TOKEN"),
                      "Mail envelope bloated bootstrap prompt with full historical body instead of TOC pointer")
@@ -241,28 +241,30 @@ private actor AutoRouteCapture {
 
 private actor EnvelopeCaptureAdapter: AgentRuntimeAdapter {
     let provider: CLIProviderKind = .copilot
-    private var captured: String?
-    private var capturedAgentID: String?
+    private var captured: (agentID: String, prompt: String, systemPrompt: String)?
 
     func runTurn(
         _ request: AgentTurnRequest,
         onActivity: @escaping @Sendable (String) -> Void,
         onLog: @escaping @Sendable (AgentLogRecord) async throws -> Void
     ) async throws -> AgentTurnResult {
-        captured = request.prompt
-        capturedAgentID = request.agent.id
+        captured = (request.agent.id, request.prompt, request.systemPrompt)
         return AgentTurnResult(replyText: "[NO_REPLY]", sessionID: "env-session", repliedThreadIDs: [], usages: [])
     }
 
     func cancel(agentID: String) async {}
 
-    func waitForPrompt() async throws -> String {
-        try await waitForCapturedTurn().prompt
+    func waitForPrompts() async throws -> (String, String) {
+        for _ in 0..<200 {
+            if let captured { return (captured.prompt, captured.systemPrompt) }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        preconditionFailure("Timed out waiting for mail envelope prompt")
     }
 
     func waitForCapturedTurn() async throws -> (agentID: String, prompt: String) {
         for _ in 0..<200 {
-            if let captured, let capturedAgentID { return (capturedAgentID, captured) }
+            if let captured { return (captured.agentID, captured.prompt) }
             try await Task.sleep(for: .milliseconds(10))
         }
         preconditionFailure("Timed out waiting for mail envelope prompt")

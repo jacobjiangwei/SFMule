@@ -31,6 +31,13 @@ struct GitHubSkillPicker: View {
                 HStack {
                     Text("Can import: \(inspection.skills.count) · \(inspection.commit.prefix(12))").font(.caption.monospaced())
                     Spacer()
+                    if inspection.skills.count > 1 {
+                        let allPicked = selectedIDs.count == inspection.skills.count
+                        Button(allPicked ? "Deselect all" : "Select all") {
+                            selectedIDs = allPicked ? [] : Set(inspection.skills.map(\.id))
+                        }
+                        .buttonStyle(.bordered).controlSize(.mini).disabled(busy)
+                    }
                     Link("View commit", destination: inspection.repository.appendingPathComponent("tree/\(inspection.commit)"))
                 }
                 if !inspection.skills.isEmpty {

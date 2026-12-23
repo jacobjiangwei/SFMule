@@ -13,6 +13,16 @@ enum ProviderContractRegression {
     private static func cliContracts() {
         precondition(CLIProviderKind.copilot.isSupportedInV1)
         precondition(CLIProviderKind.claude.isSupportedInV1)
+        precondition(AgentRuntimeChoice.allCases == [.copilotCLI, .claudeCLI, .copilotBYOK])
+        precondition(AgentRuntimeChoice.copilotCLI.cliProvider == .copilot && !AgentRuntimeChoice.copilotCLI.usesBYOK)
+        precondition(AgentRuntimeChoice.claudeCLI.cliProvider == .claude && !AgentRuntimeChoice.claudeCLI.usesBYOK)
+        precondition(AgentRuntimeChoice.copilotBYOK.cliProvider == .copilot && AgentRuntimeChoice.copilotBYOK.usesBYOK)
+        precondition(AgentRuntimeChoice.resolve(provider: .copilot, customProviderID: nil, hasDefaultCustomProvider: false) == .copilotCLI)
+        precondition(AgentRuntimeChoice.resolve(provider: .copilot, customProviderID: CustomLLMProviderConfig.nativeSentinel, hasDefaultCustomProvider: true) == .copilotCLI)
+        precondition(AgentRuntimeChoice.resolve(provider: .copilot, customProviderID: nil, hasDefaultCustomProvider: true) == .copilotBYOK)
+        precondition(AgentRuntimeChoice.resolve(provider: .copilot, customProviderID: "p-ds", hasDefaultCustomProvider: false) == .copilotBYOK)
+        precondition(AgentRuntimeChoice.resolve(provider: .claude, customProviderID: nil, hasDefaultCustomProvider: true) == .claudeCLI)
+        precondition(AgentRuntimeChoice.resolve(provider: .claude, customProviderID: CustomLLMProviderConfig.nativeSentinel, hasDefaultCustomProvider: true) == .claudeCLI)
         precondition(CLIManager.installCommand(for: .copilot) == "brew install --cask copilot-cli")
         precondition(CLIManager.installCommand(for: .claude) == "curl -fsSL https://claude.ai/install.sh | bash")
 

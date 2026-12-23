@@ -132,17 +132,32 @@ struct AgentExtensionsPicker: View {
                         HStack {
                             TextField("Search official awesome-copilot plugins", text: $query)
                                 .textFieldStyle(.roundedBorder)
+                                .onSubmit { Task { await search() } }
                             Button("Search") { Task { await search() } }
                                 .buttonStyle(.bordered).controlSize(.small).disabled(searching)
+                        }
+                        if query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !catalog.isEmpty {
+                            Text("Showing plugins already installed in your Copilot CLI and curated engineering plugins. Search above to browse the full catalog.")
+                                .font(InterfaceTypography.metadata)
+                                .foregroundStyle(.secondary)
                         }
                         if let searchError { Text(searchError).font(.caption).foregroundStyle(.secondary) }
                         if !catalog.isEmpty {
                             ScrollView {
                                 LazyVStack(alignment: .leading, spacing: 6) {
-                                    ForEach(catalog.prefix(30)) { plugin in
+                                    ForEach(catalog) { plugin in
                                         HStack(spacing: 8) {
                                             VStack(alignment: .leading, spacing: 2) {
-                                                Text(plugin.name).font(InterfaceTypography.secondary.bold())
+                                                HStack(spacing: 6) {
+                                                    Text(plugin.name).font(InterfaceTypography.secondary.bold())
+                                                    if plugin.installedInLocalCLI {
+                                                        Text("In Copilot CLI")
+                                                            .font(.caption2.weight(.semibold))
+                                                            .padding(.horizontal, 6).padding(.vertical, 1)
+                                                            .background(Color.green.opacity(0.18), in: Capsule())
+                                                            .foregroundStyle(.green)
+                                                    }
+                                                }
                                                 Text(plugin.description).font(InterfaceTypography.metadata).foregroundStyle(.secondary).lineLimit(2)
                                             }
                                             Spacer()
@@ -165,7 +180,7 @@ struct AgentExtensionsPicker: View {
                                     }
                                 }
                             }
-                            .frame(maxHeight: 190)
+                            .frame(maxHeight: 220)
                         }
                     case .github:
                         HStack {

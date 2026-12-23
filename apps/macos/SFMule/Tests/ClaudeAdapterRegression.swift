@@ -131,11 +131,19 @@ import Foundation
         precondition(trace.args.contains("--dangerously-skip-permissions"))
         precondition(Array(trace.args.suffix(2)) == ["--", "implement claude adapter"], "Prompt must be placed after `--` at tail of args")
 
-        // Verify a prompt starting with `-` is safely isolated after `--`.
-        let dashReq = try makeRequest(paths, mode: "dash-prompt", prompt: "- leading dash item\n--not-a-flag")
+        // Verify a prompt starting with `-` is safely isolated after `--`, and systemPrompt uses `--append-system-prompt` + skip MCP instructions header.
+        var dashReq = try makeRequest(paths, mode: "dash-prompt", prompt: "- leading dash item\n--not-a-flag")
+        dashReq.systemPrompt = "SFMule System Protocol"
         _ = try await adapter.runTurn(dashReq, onActivity: { _ in }, onLog: { _ in })
         let dashTrace = try loadTraces(dashReq)[0]
         precondition(Array(dashTrace.args.suffix(2)) == ["--", "- leading dash item\n--not-a-flag"], "Dash-prefixed prompt must follow `--`")
+        if let sysIdx = dashTrace.args.firstIndex(of: "--append-system-prompt") {
+            precondition(dashTrace.args[sysIdx + 1] == "SFMule System Protocol", "Unexpected --append-system-prompt payload")
+        } else {
+            preconditionFailure("Missing --append-system-prompt when systemPrompt is set")
+        }
+        precondition(dashTrace.mcpPayload?.mcpServers["sfmule"]?.headers["X-SFMule-Skip-Instructions"] == "1",
+                     "Claude MCP config must set X-SFMule-Skip-Instructions: 1 when --append-system-prompt is passed")
         let mcp = try XCTUnwrapLike(trace.mcpPayload?.mcpServers["sfmule"])
         precondition(mcp.type == "http" && mcp.url == "http://127.0.0.1:4175/mcp")
         precondition(mcp.headers["X-SFMule-Agent-Id"] == "agent-claude")

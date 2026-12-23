@@ -43,13 +43,23 @@ nonisolated enum CLISessionRecovery {
                 startedAt = try timestamp(event)
             } else if type == "user.message" {
                 let prompt = data["content"] as? String ?? ""
-                guard !checkedPrompt || prompt.hasPrefix("你是 SFMule") else { return }
+                let isBootstrap = prompt.hasPrefix("你是 SFMule") || prompt.hasPrefix("[SFMule · ")
+                guard !checkedPrompt || isBootstrap else { return }
                 checkedPrompt = true
-                guard prompt.hasPrefix("你是 SFMule 本地 Slack 工作区「\(workspaceName)」中的 @\(username)（"),
-                      let match = prompt.range(of: #"(?m)^当前 Thread #([0-9]+) 近期对话："#, options: .regularExpression) else {
+                let parsedThread: Int64?
+                if prompt.hasPrefix("[SFMule · \(workspaceName) · @\(username) · Thread #"),
+                   let match = prompt.range(of: #"Thread #([0-9]+)\]"#, options: .regularExpression) {
+                    parsedThread = Int64(prompt[match].filter(\.isNumber))
+                } else if (prompt.hasPrefix("你是 SFMule 本地 Slack 工作区「\(workspaceName)」中的 @\(username)（")
+                           || prompt.hasPrefix("你是 SFMule 工作区「\(workspaceName)」中的 @\(username)（")),
+                          let match = prompt.range(of: #"(?m)^(?:当前 Thread #([0-9]+) 近期对话：|邮件信封 · Thread #([0-9]+))"#, options: .regularExpression) {
+                    parsedThread = Int64(prompt[match].filter(\.isNumber))
+                } else {
                     throw StoreError.invalid("首条指令不属于当前工作区的 @\(username)，拒绝混入日志")
                 }
-                let parsedThread = Int64(prompt[match].filter(\.isNumber))
+                guard let parsedThread else {
+                    throw StoreError.invalid("首条指令不属于当前工作区的 @\(username)，拒绝混入日志")
+                }
                 if let threadID, threadID != parsedThread {
                     throw StoreError.invalid("此 CLI Session 混有不同 Thread 的指令，不能归入单一话题")
                 }

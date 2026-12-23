@@ -96,7 +96,7 @@ struct AgentOverviewRosterView: View {
                         Text("@\(agent.username)").font(InterfaceTypography.metadata.monospaced()).foregroundStyle(.secondary).lineLimit(1)
                     }
                     if let cfg {
-                        Text("\(cfg.provider.rawValue) · \(cfg.model) · \(store.customProviderBindingLabel(for: cfg.customProviderID))")
+                        Text(store.runtimeSummary(for: cfg))
                             .font(.system(size: 11, design: .monospaced))
                             .foregroundStyle(.secondary)
                             .lineLimit(1)

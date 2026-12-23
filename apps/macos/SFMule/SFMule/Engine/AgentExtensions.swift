@@ -4,7 +4,12 @@ nonisolated struct MarketplacePlugin: Codable, Identifiable, Sendable {
     let name: String
     let description: String
     let marketplace: String
+    var installedInLocalCLI: Bool = false
     var id: String { "\(name)@\(marketplace)" }
+
+    enum CodingKeys: String, CodingKey {
+        case name, description, marketplace
+    }
 }
 
 nonisolated struct InstalledExtension: Identifiable, Sendable {
@@ -16,6 +21,24 @@ nonisolated struct InstalledExtension: Identifiable, Sendable {
 actor AgentExtensions {
     private let paths: WorkspacePaths
 
+    nonisolated static let curatedPluginNames: [String] = [
+        "pr-review",
+        "github-security",
+        "testing-automation",
+        "project-planning",
+        "security-best-practices",
+        "typescript",
+        "ios-swift-master",
+        "preview-lab",
+        "git-worktree-explorer",
+        "microsoft-docs",
+        "azure",
+        "microsoft-foundry",
+        "devops-oncall",
+        "cloud-architecture-designer",
+        "ai-ready",
+    ]
+
     init(paths: WorkspacePaths) { self.paths = paths }
 
     nonisolated private func home(_ workspaceID: String, _ agentID: String) -> URL {
@@ -26,6 +49,61 @@ actor AgentExtensions {
         home(workspaceID, agentID).appendingPathComponent("copilot", isDirectory: true)
     }
 
+    nonisolated private static func localCopilotInstalledPluginPath(name: String, marketplace: String) -> URL? {
+        let base = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent(".copilot/installed-plugins/\(marketplace)/\(name)", isDirectory: true)
+        guard FileManager.default.fileExists(atPath: base.path) else { return nil }
+        return base
+    }
+
+    nonisolated static func localInstalledPluginIDs() -> Set<String> {
+        let root = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent(".copilot/installed-plugins", isDirectory: true)
+        let fm = FileManager.default
+        let marketplaces = (try? fm.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)) ?? []
+        var ids = Set<String>()
+        for marketplace in marketplaces {
+            let plugins = (try? fm.contentsOfDirectory(at: marketplace, includingPropertiesForKeys: nil)) ?? []
+            for plugin in plugins where !plugin.lastPathComponent.hasPrefix(".") {
+                ids.insert("\(plugin.lastPathComponent)@\(marketplace.lastPathComponent)")
+            }
+        }
+        return ids
+    }
+
+    nonisolated static func filterAndRankPlugins(
+        _ entries: [MarketplacePlugin],
+        query: String,
+        localInstalledIDs: Set<String>
+    ) -> [MarketplacePlugin] {
+        let decorated = entries.map { item -> MarketplacePlugin in
+            var copy = item
+            copy.installedInLocalCLI = localInstalledIDs.contains(item.id)
+            return copy
+        }
+        let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        if term.isEmpty {
+            let curatedRank = Dictionary(uniqueKeysWithValues: curatedPluginNames.enumerated().map { ($0.element, $0.offset) })
+            let local = decorated
+                .filter(\.installedInLocalCLI)
+                .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+            let curated = decorated
+                .filter { !$0.installedInLocalCLI && curatedRank[$0.name] != nil }
+                .sorted { (curatedRank[$0.name] ?? Int.max) < (curatedRank[$1.name] ?? Int.max) }
+            let combined = local + curated
+            return combined.isEmpty ? Array(decorated.prefix(20)) : combined
+        }
+        return decorated
+            .filter { $0.name.localizedCaseInsensitiveContains(term) || $0.description.localizedCaseInsensitiveContains(term) }
+            .sorted { a, b in
+                if a.installedInLocalCLI != b.installedInLocalCLI { return a.installedInLocalCLI }
+                let aName = a.name.localizedCaseInsensitiveContains(term)
+                let bName = b.name.localizedCaseInsensitiveContains(term)
+                if aName != bName { return aName }
+                return a.name.localizedCaseInsensitiveCompare(b.name) == .orderedAscending
+            }
+    }
+
     func browsePlugins(query: String) async throws -> [MarketplacePlugin] {
         guard let cli = ShellRunner.findBinary("copilot") else { throw StoreError.invalid("未安装 Copilot CLI") }
         let output = try await ShellRunner.runStreaming(
@@ -34,8 +112,7 @@ actor AgentExtensions {
         )
         guard output.exitCode == 0 else { throw StoreError.invalid(output.stderr) }
         let entries = try JSONDecoder().decode([MarketplacePlugin].self, from: Data(output.stdout.utf8))
-        let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        return entries.filter { term.isEmpty || $0.name.localizedCaseInsensitiveContains(term) || $0.description.localizedCaseInsensitiveContains(term) }
+        return Self.filterAndRankPlugins(entries, query: query, localInstalledIDs: Self.localInstalledPluginIDs())
     }
 
     func availableMCPServers(workspaceID: String, agentID: String) async throws -> [String] {
@@ -76,7 +153,10 @@ actor AgentExtensions {
         let marketplaces = (try? fm.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)) ?? []
         return marketplaces.flatMap { marketplace in
             ((try? fm.contentsOfDirectory(at: marketplace, includingPropertiesForKeys: nil)) ?? [])
-                .filter { fm.fileExists(atPath: $0.appendingPathComponent(".claude-plugin/plugin.json").path) }
+                .filter {
+                    fm.fileExists(atPath: $0.appendingPathComponent(".claude-plugin/plugin.json").path)
+                        || fm.fileExists(atPath: $0.appendingPathComponent("plugin.json").path)
+                }
                 .map { InstalledExtension(name: "\($0.lastPathComponent)@\(marketplace.lastPathComponent)", path: $0) }
         }
     }
@@ -99,9 +179,23 @@ actor AgentExtensions {
         guard catalog.contains(where: { $0.id == plugin.id }), plugin.marketplace == "awesome-copilot" else {
             throw StoreError.invalid("该插件不在官方 marketplace 中")
         }
-        guard let cli = ShellRunner.findBinary("copilot") else { throw StoreError.invalid("未安装 Copilot CLI") }
         let isolated = cliHome(workspaceID, agentID)
         try FileManager.default.createDirectory(at: isolated, withIntermediateDirectories: true)
+        if let localSource = Self.localCopilotInstalledPluginPath(name: plugin.name, marketplace: plugin.marketplace) {
+            let dest = isolated
+                .appendingPathComponent("installed-plugins/\(plugin.marketplace)/\(plugin.name)", isDirectory: true)
+            let fm = FileManager.default
+            if fm.fileExists(atPath: dest.path) {
+                try fm.removeItem(at: dest)
+            }
+            try fm.createDirectory(at: dest.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try fm.copyItem(at: localSource, to: dest)
+            if installedPlugins(workspaceID: workspaceID, agentID: agentID).contains(where: { $0.name == plugin.id }) {
+                return
+            }
+            try? fm.removeItem(at: dest)
+        }
+        guard let cli = ShellRunner.findBinary("copilot") else { throw StoreError.invalid("未安装 Copilot CLI") }
         let result = try await ShellRunner.runStreaming(
             executable: cli, arguments: ["plugin", "install", plugin.id],
             extraEnv: ["COPILOT_HOME": isolated.path], timeoutSeconds: 180, onLine: { _ in }
@@ -138,15 +232,37 @@ actor AgentExtensions {
             var isDirectory: ObjCBool = false
             FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory)
             if isDirectory.boolValue {
-                guard FileManager.default.fileExists(atPath: url.appendingPathComponent("SKILL.md").path),
-                      url.lastPathComponent.range(of: "^[a-zA-Z0-9][a-zA-Z0-9_-]*$", options: .regularExpression) != nil
-                else { throw StoreError.invalid("目录需使用有效 Skill 名称，并包含 SKILL.md") }
-                let destination = home(workspaceID, agentID).appendingPathComponent("skills/\(url.lastPathComponent)")
-                guard !FileManager.default.fileExists(atPath: destination.path) else {
-                    throw StoreError.invalid("该 Agent 已有同名 Skill，未覆盖现有内容")
+                let fm = FileManager.default
+                let skillsDestRoot = home(workspaceID, agentID).appendingPathComponent("skills", isDirectory: true)
+                try fm.createDirectory(at: skillsDestRoot, withIntermediateDirectories: true)
+
+                if fm.fileExists(atPath: url.appendingPathComponent("SKILL.md").path) {
+                    guard SkillRepositoryContents.isValidName(url.lastPathComponent) else {
+                        throw StoreError.invalid("目录需使用有效 Skill 名称，并包含 SKILL.md")
+                    }
+                    let destination = skillsDestRoot.appendingPathComponent(url.lastPathComponent)
+                    guard !fm.fileExists(atPath: destination.path) else {
+                        throw StoreError.invalid("该 Agent 已有同名 Skill，未覆盖现有内容")
+                    }
+                    try fm.copyItem(at: url, to: destination)
+                    return
                 }
-                try FileManager.default.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
-                try FileManager.default.copyItem(at: url, to: destination)
+
+                // Batch-import all valid skills inside a directory (e.g. a repo or .github/skills/ with 74+ skills) without any count cap.
+                let discovered = try SkillRepositoryContents.discoverLocalSkillDirectories(under: url)
+                guard !discovered.isEmpty else {
+                    throw StoreError.invalid("所选目录及其子目录中未找到包含 SKILL.md 的 Skill")
+                }
+                var imported = 0
+                for skillDir in discovered {
+                    let destination = skillsDestRoot.appendingPathComponent(skillDir.lastPathComponent)
+                    if fm.fileExists(atPath: destination.path) { continue }
+                    try fm.copyItem(at: skillDir, to: destination)
+                    imported += 1
+                }
+                guard imported > 0 else {
+                    throw StoreError.invalid("所选目录中的 \(discovered.count) 个 Skill 均已存在，未重复导入")
+                }
                 return
             }
         }

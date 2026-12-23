@@ -31,7 +31,7 @@ struct SettingsView: View {
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("CLI and sign-in").font(.headline)
-                        Text("Supports GitHub Copilot CLI and Claude Code CLI. Sign-in uses the provider’s OAuth flow; when not installed, you can confirm to install in Terminal.")
+                        Text("Choose one of three runtimes: official Copilot CLI, official Claude CLI, or Copilot CLI + BYOK (DeepSeek, OpenRouter, Ollama, etc.).")
                             .font(InterfaceTypography.secondary).foregroundStyle(.secondary)
                     }
                     Spacer()
@@ -47,9 +47,20 @@ struct SettingsView: View {
                     .disabled(checking)
                 }
 
+                Picker("Default runtime", selection: Binding(
+                    get: { store.defaultRuntimeChoice },
+                    set: { next in Task { await store.selectDefaultRuntimeChoice(next) } }
+                )) {
+                    ForEach(AgentRuntimeChoice.allCases) { choice in
+                        Text(choice.title).tag(choice)
+                    }
+                }
+                .pickerStyle(.segmented)
+
                 ForEach(store.cliStatuses) { status in
-                    let cliReady = store.isCLIReady(status.provider)
-                    let readyViaBYOK = status.isInstalled && !status.isAuthenticated && cliReady
+                    let isSelectedCLI = status.provider == store.defaultRuntimeChoice.cliProvider
+                    let isBYOKSelected = store.defaultRuntimeChoice == .copilotBYOK && status.provider == .copilot
+                    let cliReady = isBYOKSelected ? status.isInstalled : (status.isInstalled && status.isAuthenticated)
                     HStack(alignment: .top, spacing: 12) {
                         Image(systemName: status.isInstalled ? (cliReady ? "checkmark.circle.fill" : "exclamationmark.triangle.fill") : "xmark.circle.fill")
                             .foregroundStyle(status.isInstalled ? (cliReady ? .green : .orange) : .red)
@@ -57,6 +68,12 @@ struct SettingsView: View {
                         VStack(alignment: .leading, spacing: 4) {
                             HStack(spacing: 8) {
                                 Text(status.provider.displayName).font(.callout.weight(.semibold))
+                                if isSelectedCLI {
+                                    Text(isBYOKSelected ? "BYOK 承载引擎" : "当前启用")
+                                        .font(.caption2.weight(.semibold))
+                                        .padding(.horizontal, 6).padding(.vertical, 1)
+                                        .background(Color.accentColor.opacity(0.28), in: Capsule())
+                                }
                                 if let ver = status.version {
                                     Text(ver).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                                 }
@@ -64,9 +81,9 @@ struct SettingsView: View {
                             if let bin = status.binaryPath {
                                 Text(bin).font(InterfaceTypography.code).foregroundStyle(.secondary).lineLimit(1)
                             }
-                            if readyViaBYOK, let def = store.defaultCustomProvider {
-                                Text("已通过默认 BYOK「\(def.name)」就绪（可免官方 OAuth）。")
-                                    .font(InterfaceTypography.secondary).foregroundStyle(.green)
+                            if isBYOKSelected, status.isInstalled {
+                                Text(store.defaultCustomProvider.map { "通过 BYOK「\($0.name)」运行（无需 GitHub 登录）。" } ?? "已安装，请在下方选择或添加一个 BYOK 配置。")
+                                    .font(InterfaceTypography.secondary).foregroundStyle(store.defaultCustomProvider != nil ? .green : .orange)
                             } else {
                                 Text(status.authDetail).font(InterfaceTypography.secondary).foregroundStyle(.secondary)
                             }
@@ -107,7 +124,7 @@ struct SettingsView: View {
                                     .fixedSize()
                                     .help("Account options")
                                 }
-                            } else if readyViaBYOK {
+                            } else if isBYOKSelected {
                                 HStack(spacing: 6) {
                                     Label("BYOK ready", systemImage: "checkmark.seal.fill")
                                         .font(.caption.weight(.semibold))
@@ -141,8 +158,8 @@ struct SettingsView: View {
                 VStack(alignment: .leading, spacing: 10) {
                     HStack {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("自定义 LLM Provider（BYOK）").font(.headline)
-                            Text("支持 DeepSeek、OpenRouter、Ollama、OpenAI、Anthropic、Azure、Google Gemini 及自定义端点。API Key 仅存 macOS Keychain。")
+                            Text("Copilot CLI + BYOK 配置").font(.headline)
+                            Text("用于「Copilot CLI + BYOK」模式：支持 DeepSeek、OpenRouter、Ollama、OpenAI、Anthropic、Azure、Google Gemini 等。API Key 仅存 macOS Keychain。")
                                 .font(InterfaceTypography.secondary).foregroundStyle(.secondary)
                         }
                         Spacer()
@@ -150,13 +167,13 @@ struct SettingsView: View {
                             editingProvider = nil
                             showProviderEditor = true
                         } label: {
-                            Label("添加 Provider", systemImage: "plus")
+                            Label("添加 BYOK", systemImage: "plus")
                         }
                         .buttonStyle(.borderedProminent).controlSize(.small)
                     }
 
                     if store.customProviders.isEmpty {
-                        Text("尚未配置自定义 LLM Provider。添加后可设为全局默认，或在单个 Agent 的「配置与指令」页单独绑定。")
+                        Text("尚未配置 BYOK。添加后选择上方「Copilot CLI + BYOK」即可全局启用，或在单个 Agent 配置页单独绑定。")
                             .font(InterfaceTypography.secondary).foregroundStyle(.secondary)
                             .padding(12)
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -265,14 +282,15 @@ struct SettingsView: View {
 
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Default model and setup").font(.headline)
-                    Picker("Default CLI", selection: $store.defaultProvider) {
-                        ForEach(CLIProviderKind.allCases) { p in
-                            Text(p.displayName).tag(p)
-                        }
-                    }
-                    Picker("Preferred model", selection: $store.defaultModel) {
-                        ForEach(AgentModelCatalog.copilotOptions) { opt in
-                            Text(opt.label).tag(opt.id)
+                    if store.defaultRuntimeChoice == .copilotBYOK {
+                        Text(store.defaultCustomProvider.map { "当前使用 Copilot CLI + BYOK：\($0.name)（\($0.trimmedWireModel.isEmpty ? store.defaultModel : $0.trimmedWireModel)）" }
+                             ?? "当前使用 Copilot CLI + BYOK，请在上方选择或添加一个 BYOK 配置。")
+                            .font(InterfaceTypography.secondary).foregroundStyle(.secondary)
+                    } else {
+                        Picker("Preferred model", selection: $store.defaultModel) {
+                            ForEach(AgentModelCatalog.options(for: store.defaultRuntimeChoice)) { opt in
+                                Text(opt.label).tag(opt.id)
+                            }
                         }
                     }
                     HStack {

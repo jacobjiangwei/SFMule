@@ -5,8 +5,9 @@ struct AgentsWorkspaceView: View {
     @State private var selectedModelOption = AgentModelCatalog.defaultModel
     @State private var customModelDraft = ""
     @State private var instructionDraft = ""
-    @State private var providerDraft: CLIProviderKind = .copilot
+    @State private var runtimeChoiceDraft: AgentRuntimeChoice = .copilotCLI
     @State private var customProviderDraft = ""
+    @State private var showBYOKEditor = false
     @State private var enabledDraft = true
     @State private var selectedPlugins: Set<String> = []
     @State private var mcpChoices: [String] = []
@@ -29,9 +30,18 @@ struct AgentsWorkspaceView: View {
     }
 
     private var resolvedModelDraft: String {
+        if runtimeChoiceDraft == .copilotBYOK {
+            let cleanBYOK = customProviderDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+            let chosenID = (cleanBYOK.isEmpty || cleanBYOK == CustomLLMProviderConfig.nativeSentinel) ? nil : cleanBYOK
+            let chosenProfile = chosenID.flatMap { id in store.customProviders.first(where: { $0.id == id }) } ?? store.defaultCustomProvider
+            if let wireModel = chosenProfile?.trimmedWireModel, !wireModel.isEmpty {
+                return wireModel
+            }
+            return selectedConfig?.model ?? AgentModelCatalog.defaultModel
+        }
         if selectedModelOption == AgentModelCatalog.customSentinel {
             let trimmed = customModelDraft.trimmingCharacters(in: .whitespacesAndNewlines)
-            return trimmed.isEmpty ? AgentModelCatalog.defaultModel : trimmed
+            return trimmed.isEmpty ? AgentModelCatalog.defaultModel(for: runtimeChoiceDraft) : trimmed
         }
         return selectedModelOption
     }
@@ -82,7 +92,7 @@ struct AgentsWorkspaceView: View {
                         store: store,
                         member: member,
                         config: config,
-                        providerDraft: $providerDraft,
+                        runtimeChoiceDraft: $runtimeChoiceDraft,
                         customProviderDraft: $customProviderDraft,
                         selectedModelOption: $selectedModelOption,
                         customModelDraft: $customModelDraft,
@@ -90,6 +100,7 @@ struct AgentsWorkspaceView: View {
                         enabledMCPCount: enabledMcpDraft.count,
                         installedSkillsCount: installedSkillsCount,
                         installedPluginsCount: installedPluginsCount,
+                        onAddBYOK: { showBYOKEditor = true },
                         onJumpSection: { store.selectedAgentSection = $0 }
                     )
                 case .instructions:
@@ -149,14 +160,21 @@ struct AgentsWorkspaceView: View {
             refreshExtensionCounts(workspaceID: wsID, agentID: member.id)
             await refreshMCPServers(workspaceID: wsID, agentID: member.id)
         }
+        .sheet(isPresented: $showBYOKEditor) {
+            CustomLLMProviderEditorSheet(store: store, existing: nil) { saved in
+                customProviderDraft = saved.id
+            }
+        }
     }
 
     private func dirtySections(for config: AgentConfig) -> Set<AgentWorkbenchSection> {
         var dirty: Set<AgentWorkbenchSection> = []
-        let normalizedCustomProvider = customProviderDraft.isEmpty ? nil : customProviderDraft
-        if providerDraft != config.provider
-            || normalizedCustomProvider != config.customProviderID
-            || resolvedModelDraft != config.model {
+        let savedChoice = store.runtimeChoice(for: config)
+        let savedBYOK = (config.customProviderID ?? "") == CustomLLMProviderConfig.nativeSentinel ? "" : (config.customProviderID ?? "")
+        let draftBYOK = customProviderDraft == CustomLLMProviderConfig.nativeSentinel ? "" : customProviderDraft
+        if runtimeChoiceDraft != savedChoice
+            || (runtimeChoiceDraft == .copilotBYOK && draftBYOK != savedBYOK)
+            || (runtimeChoiceDraft != .copilotBYOK && resolvedModelDraft != config.model) {
             dirty.insert(.runtime)
         }
         if instructionDraft != config.systemInstruction {
@@ -171,9 +189,19 @@ struct AgentsWorkspaceView: View {
 
     private func saveConfig(_ config: AgentConfig) {
         var updated = config
-        updated.provider = providerDraft
-        updated.customProviderID = customProviderDraft.isEmpty ? nil : customProviderDraft
-        updated.model = resolvedModelDraft
+        updated.provider = runtimeChoiceDraft.cliProvider
+        switch runtimeChoiceDraft {
+        case .copilotCLI, .claudeCLI:
+            updated.customProviderID = CustomLLMProviderConfig.nativeSentinel
+            updated.model = resolvedModelDraft
+        case .copilotBYOK:
+            let cleanBYOK = customProviderDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+            updated.customProviderID = (cleanBYOK.isEmpty || cleanBYOK == CustomLLMProviderConfig.nativeSentinel) ? nil : cleanBYOK
+            let chosenProfile = updated.customProviderID.flatMap { id in store.customProviders.first(where: { $0.id == id }) } ?? store.defaultCustomProvider
+            if let wireModel = chosenProfile?.trimmedWireModel, !wireModel.isEmpty {
+                updated.model = wireModel
+            }
+        }
         updated.systemInstruction = instructionDraft
         updated.enabledMcpServers = enabledMcpDraft.sorted()
         updated.disabledTools = disabledToolsDraft.sorted()
@@ -190,9 +218,11 @@ struct AgentsWorkspaceView: View {
     }
 
     private func syncDraft(_ config: AgentConfig) {
-        providerDraft = config.provider
-        customProviderDraft = config.customProviderID ?? ""
-        if AgentModelCatalog.contains(config.model) {
+        let choice = store.runtimeChoice(for: config)
+        runtimeChoiceDraft = choice
+        let rawCustom = config.customProviderID ?? ""
+        customProviderDraft = rawCustom == CustomLLMProviderConfig.nativeSentinel ? "" : rawCustom
+        if AgentModelCatalog.contains(config.model, for: choice) {
             selectedModelOption = config.model
             customModelDraft = ""
         } else {

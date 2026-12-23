@@ -404,10 +404,17 @@ import Foundation
         try await adapter.waitForCompleted(2)
         try await Task.sleep(for: .milliseconds(80))
         let prompts = await adapter.prompts
-        precondition(prompts.count == 2, "Expected 3 queued messages to coalesce into 1 catch-up turn, got \(prompts.count)")
-        precondition(prompts[0].contains("INITIAL_UNIQUE_ROOT_TOKEN") && prompts[0].contains("团队成员："), "Bootstrap prompt missing context")
-        precondition(!prompts[1].contains("INITIAL_UNIQUE_ROOT_TOKEN") && !prompts[1].contains("团队成员："),
-                     "Resumed turn re-injected old history or full bootstrap prompt")
+        let systemPrompts = await adapter.systemPrompts
+        precondition(prompts.count == 2 && systemPrompts.count == 2, "Expected 3 queued messages to coalesce into 1 catch-up turn, got \(prompts.count)")
+        precondition(prompts[0].contains("INITIAL_UNIQUE_ROOT_TOKEN") && !prompts[0].contains("## 团队成员"),
+                     "Bootstrap user prompt should contain mail envelope without duplicating static team section")
+        precondition(systemPrompts[0].contains("## 团队成员") && systemPrompts[0].contains("## 协作协议"),
+                     "System prompt missing static team/protocol instructions")
+        precondition(systemPrompts[0] == systemPrompts[1],
+                     "System prompt must remain identical across resumed turns for prompt-cache stability")
+        precondition(!prompts[1].contains("INITIAL_UNIQUE_ROOT_TOKEN") && !prompts[1].contains("## 团队成员")
+                     && !prompts[1].contains("协作协议") && !prompts[1].contains("提醒："),
+                     "Resumed turn re-injected old history or static boilerplate into user prompt")
         precondition(prompts[1].contains("UNMENTIONED_INTERMEDIATE_NOTE") && prompts[1].contains("queued_one")
                      && prompts[1].contains("queued_two") && prompts[1].contains("queued_three"),
                      "Delta coalesced prompt missed intermediate or queued messages")
@@ -548,7 +555,7 @@ import Foundation
         let imgReply = try await toolJSON("chat_reply_thread", ["channelId": channel.id, "threadId": root.id, "body": "screenshot", "imagePaths": ["screen.png"]])
         precondition((imgReply["ok"] as? Bool) == true, "Local folder screenshot attachment rejected: \(imgReply)")
 
-        // 5. AgentSupervisor runs directly in local folder with single-directory no-auto-git prompt.
+        // 5. AgentSupervisor runs directly in local folder with single-directory no-auto-git system prompt.
         let logs = AgentLogFileStore(paths: paths)
         let adapter = CoalescingFixtureAdapter()
         await adapter.releaseFirstTurn()
@@ -561,17 +568,37 @@ import Foundation
         try await adapter.waitForCompleted(1)
         _ = try await waitForStatus(.idle, store: logs, workspaceID: ws.id, agentID: qa.id)
         let prompts = await adapter.prompts
+        let systemPrompts = await adapter.systemPrompts
         let cwds = await adapter.workingDirectories
         precondition(cwds.first?.standardizedFileURL.path == externalRoot.standardizedFileURL.path, "Supervisor did not run in local folder")
-        precondition(prompts.first?.contains("本地目录模式") == true && prompts.first?.contains("禁止自动 git commit/push") == true)
+        precondition(systemPrompts.first?.contains("本地目录模式") == true && systemPrompts.first?.contains("禁止自动 git commit/push") == true,
+                     "System prompt missing local-folder rules")
+        precondition(prompts.first?.contains("[SFMule · My Local App · @qa · Thread #\(root.id)]") == true
+                     && prompts.first?.contains("本地目录模式") == false,
+                     "User prompt should stay slim while system prompt carries local-folder rules")
 
-        // 6. CLI history recovery accepts cwd == local folder.
+        // Verify MCP initialize returns System Prompt in `instructions` unless X-SFMule-Skip-Instructions: 1 is set.
+        let initResp = try await rpc("initialize", ["protocolVersion": "2025-03-26"])
+        let initInstructions = (initResp["result"] as? [String: Any])?["instructions"] as? String ?? ""
+        precondition(initInstructions.contains("本地目录模式") && initInstructions.contains("## 协作协议"),
+                     "MCP initialize did not inject System Prompt instructions")
+        let skipBody = try JSONSerialization.data(withJSONObject: ["jsonrpc": "2.0", "id": 2, "method": "initialize", "params": ["protocolVersion": "2025-03-26"]])
+        let (_, skipData) = await mcp.handleRequest(
+            body: skipBody,
+            query: ["agentId": qa.id, "workspaceId": ws.id, "threadId": "\(root.id)"],
+            headers: ["x-sfmule-skip-instructions": "1"]
+        )
+        let skipJSON = (try JSONSerialization.jsonObject(with: skipData) as? [String: Any]) ?? [:]
+        precondition(((skipJSON["result"] as? [String: Any])?["instructions"]) == nil,
+                     "MCP initialize should omit instructions when X-SFMule-Skip-Instructions: 1 is set")
+
+        // 6. CLI history recovery accepts cwd == local folder for both legacy and new [SFMule · ...] headers.
         let histID = UUID().uuidString
         let histDir = paths.baseURL.appendingPathComponent("local-history/\(histID)")
         try fm.createDirectory(at: histDir, withIntermediateDirectories: true)
         let histEvents: [[String: Any]] = [
             ["type": "session.start", "timestamp": "2026-12-20T00:00:00Z", "data": ["sessionId": histID, "context": ["cwd": externalRoot.path]]],
-            ["type": "user.message", "timestamp": "2026-12-20T00:00:01Z", "data": ["content": "你是 SFMule 本地 Slack 工作区「My Local App」中的 @qa（QA · QA）。\n当前 Thread #\(root.id) 近期对话：\nhi"]],
+            ["type": "user.message", "timestamp": "2026-12-20T00:00:01Z", "data": ["content": "[SFMule · My Local App · @qa · Thread #\(root.id)]\n邮件信封 · Thread #\(root.id)"]],
         ]
         var histData = Data()
         for e in histEvents { histData.append(try JSONSerialization.data(withJSONObject: e)); histData.append(0x0A) }
@@ -682,6 +709,7 @@ actor FailingFixtureAdapter: AgentRuntimeAdapter {
 actor CoalescingFixtureAdapter: AgentRuntimeAdapter {
     nonisolated let provider: CLIProviderKind = .copilot
     var prompts: [String] = []
+    var systemPrompts: [String] = []
     var workingDirectories: [URL] = []
     private var completed = 0
     private var countsByAgent: [String: Int] = [:]
@@ -718,6 +746,7 @@ actor CoalescingFixtureAdapter: AgentRuntimeAdapter {
     func runTurn(_ request: AgentTurnRequest, onActivity: @escaping @Sendable (String) -> Void,
                  onLog: @escaping @Sendable (AgentLogRecord) async throws -> Void) async throws -> AgentTurnResult {
         prompts.append(request.prompt)
+        systemPrompts.append(request.systemPrompt)
         workingDirectories.append(request.workingDirectory)
         countsByAgent[request.agent.id, default: 0] += 1
         let turnNumber = prompts.count

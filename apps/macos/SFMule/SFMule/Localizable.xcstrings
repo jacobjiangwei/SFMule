@@ -1,64 +1,7 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "" : {
-
-    },
-    "-" : {
-
-    },
-    "-%lld" : {
-
-    },
-    "— means not reported; ≥ includes only known usage. AI Credits and Premium Requests are different measures." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "— 表示未上报，≥ 表示仅含已知用量。AI Credits 不等于 Premium Requests。"
-          }
-        }
-      }
-    },
-    "· %@" : {
-
-    },
-    "· %@ credits" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "· %@ 个积分"
-          }
-        }
-      }
-    },
-    "· %@ tokens" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "· %@ 个 Token"
-          }
-        }
-      }
-    },
-    "@" : {
-
-    },
-    "@%@" : {
-
-    },
-    "@username (generated if blank)" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "@username（留空自动生成）"
-          }
-        }
-      }
-    },
+    "" : {},
     "#%@ · %@" : {
       "localizations" : {
         "en" : {
@@ -69,8 +12,46 @@
         }
       }
     },
-    "#%lld" : {
-
+    "#%lld" : {},
+    "%@ (coming later)" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@（下阶段启用）"
+          }
+        }
+      }
+    },
+    "%@ (planned)" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@（下阶段）"
+          }
+        }
+      }
+    },
+    "%@ is working…" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 正在处理…"
+          }
+        }
+      }
+    },
+    "%@ requests permission" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 请求执行操作"
+          }
+        }
+      }
     },
     "%@ · %@ · %@" : {
       "localizations" : {
@@ -122,48 +103,6 @@
         }
       }
     },
-    "%@ (coming later)" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@（下阶段启用）"
-          }
-        }
-      }
-    },
-    "%@ (planned)" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@（下阶段）"
-          }
-        }
-      }
-    },
-    "%@ is working…" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 正在处理…"
-          }
-        }
-      }
-    },
-    "%@ requests permission" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 请求执行操作"
-          }
-        }
-      }
-    },
     "%@（%@）" : {
       "localizations" : {
         "en" : {
@@ -174,9 +113,7 @@
         }
       }
     },
-    "%lld" : {
-
-    },
+    "%lld" : {},
     "%lld chars configured" : {
       "localizations" : {
         "zh-Hans" : {
@@ -207,6 +144,7 @@
         }
       }
     },
+    "%lld%%" : {},
     "%lld/%lld" : {
       "localizations" : {
         "en" : {
@@ -227,22 +165,6 @@
         }
       }
     },
-    "%lld%%" : {
-
-    },
-    "• %@" : {
-
-    },
-    "↑↓ Select   Tab / Enter Insert   Esc Close" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "↑↓ 选择   Tab / Enter 补齐   Esc 关闭"
-          }
-        }
-      }
-    },
     "+ Create PR" : {
       "localizations" : {
         "zh-Hans" : {
@@ -253,9 +175,7 @@
         }
       }
     },
-    "+%lld" : {
-
-    },
+    "+%lld" : {},
     "+%lld untracked" : {
       "localizations" : {
         "zh-Hans" : {
@@ -266,19 +186,8 @@
         }
       }
     },
-    "✓ %@" : {
-
-    },
-    "✕ Failed" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "✕ 失败"
-          }
-        }
-      }
-    },
+    "-" : {},
+    "-%lld" : {},
     "1. CLI check" : {
       "localizations" : {
         "zh-Hans" : {
@@ -349,8 +258,18 @@
         }
       }
     },
-    "99+" : {
-
+    "99+" : {},
+    "@" : {},
+    "@%@" : {},
+    "@username (generated if blank)" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "@username（留空自动生成）"
+          }
+        }
+      }
     },
     "A steady little mule for working with coding agents." : {
       "localizations" : {
@@ -362,6 +281,10 @@
         }
       }
     },
+    "API Key 仅存入 macOS Keychain，不写入 SQLite 或日志。" : {},
+    "API Key（Keychain）" : {},
+    "APP" : {},
+    "APP · %@" : {},
     "Account options" : {
       "localizations" : {
         "zh-Hans" : {
@@ -392,9 +315,7 @@
         }
       }
     },
-    "Activity view" : {
-
-    },
+    "Activity view" : {},
     "Add" : {
       "localizations" : {
         "zh-Hans" : {
@@ -415,22 +336,22 @@
         }
       }
     },
-    "Add an agent" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "添加新 Agent"
-          }
-        }
-      }
-    },
     "Add Skills & Plugins" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "添加技能与插件"
+          }
+        }
+      }
+    },
+    "Add an agent" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "添加新 Agent"
           }
         }
       }
@@ -455,11 +376,8 @@
         }
       }
     },
-    "Agent" : {
-
-    },
+    "Agent" : {},
     "Agent details" : {
-      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -470,7 +388,6 @@
       }
     },
     "Agent sessions and logs appear here when the agent starts work on a thread." : {
-      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -530,8 +447,17 @@
         }
       }
     },
+    "All Agents Overview" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全部 Agent 总览"
+          }
+        }
+      }
+    },
     "All agents" : {
-      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -551,16 +477,6 @@
         }
       }
     },
-    "All Agents Overview" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "全部 Agent 总览"
-          }
-        }
-      }
-    },
     "All read" : {
       "localizations" : {
         "zh-Hans" : {
@@ -572,7 +488,6 @@
       }
     },
     "Allow all" : {
-      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -612,18 +527,6 @@
         }
       }
     },
-    "API Key 仅存入 macOS Keychain，不写入 SQLite 或日志。" : {
-
-    },
-    "API Key（Keychain）" : {
-
-    },
-    "APP" : {
-
-    },
-    "APP · %@" : {
-
-    },
     "App Logs" : {
       "localizations" : {
         "zh-Hans" : {
@@ -655,7 +558,6 @@
       }
     },
     "As agents edit code, changed files and line-by-line diffs appear here." : {
-      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -676,7 +578,6 @@
       }
     },
     "Ask before running (recommended)" : {
-      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -697,7 +598,6 @@
       }
     },
     "Ask mode uses Copilot ACP to show a confirmation for each action. Allow all passes --allow-all to the CLI without prompting." : {
-      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -713,6 +613,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "添加图片或文件附件"
+          }
+        }
+      }
+    },
+    "Auto (CLI default model)" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自动（使用 CLI 默认模型）"
           }
         }
       }
@@ -767,6 +677,27 @@
         }
       }
     },
+    "BYOK Profile" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BYOK 配置"
+          }
+        }
+      }
+    },
+    "BYOK Provider" : {},
+    "BYOK ready" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BYOK 已就绪"
+          }
+        }
+      }
+    },
     "Back" : {
       "localizations" : {
         "zh-Hans" : {
@@ -777,9 +708,7 @@
         }
       }
     },
-    "Base URL" : {
-
-    },
+    "Base URL" : {},
     "Browse and install skills directly from a GitHub repository." : {
       "localizations" : {
         "zh-Hans" : {
@@ -810,16 +739,6 @@
         }
       }
     },
-    "Built-in and role-specific skills:" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "将自动注入的基础与角色 Skills："
-          }
-        }
-      }
-    },
     "Built-in CLI Tools" : {
       "localizations" : {
         "zh-Hans" : {
@@ -830,8 +749,17 @@
         }
       }
     },
+    "Built-in and role-specific skills:" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将自动注入的基础与角色 Skills："
+          }
+        }
+      }
+    },
     "Built-in role skills go in this agent’s own folder. External extensions may contain instructions, tools, or executable hooks. Verify the source before installing." : {
-      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -841,15 +769,62 @@
         }
       }
     },
-    "BYOK Provider" : {
-
-    },
-    "BYOK ready" : {
+    "CLI and sign-in" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "BYOK 已就绪"
+            "value" : "CLI 引擎与官方登录"
+          }
+        }
+      }
+    },
+    "CLI provider" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CLI 引擎"
+          }
+        }
+      }
+    },
+    "CLI ready" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CLI 已就绪"
+          }
+        }
+      }
+    },
+    "CLI runtime" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CLI 运行时"
+          }
+        }
+      }
+    },
+    "CLI setup needed" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CLI 待配置"
+          }
+        }
+      }
+    },
+    "CLI tools for this agent" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "常用 CLI 工具 · 当前 Agent 独立启用"
           }
         }
       }
@@ -875,7 +850,6 @@
       }
     },
     "Calls" : {
-      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -946,7 +920,6 @@
       }
     },
     "Changes / Details" : {
-      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -1116,6 +1089,36 @@
         }
       }
     },
+    "Choose official Copilot CLI, official Claude CLI, or Copilot CLI + BYOK." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在官方 Copilot CLI、官方 Claude CLI 或 Copilot CLI + BYOK 之间任选一种。"
+          }
+        }
+      }
+    },
+    "Choose one of three runtimes: official Copilot CLI, official Claude CLI, or Copilot CLI + BYOK (DeepSeek, OpenRouter, Ollama, etc.)." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "三选一：官方 Copilot CLI、官方 Claude CLI，或 Copilot CLI + BYOK（DeepSeek、OpenRouter、Ollama 等）。"
+          }
+        }
+      }
+    },
+    "Choose one runtime: official Copilot CLI, official Claude CLI, or Copilot CLI + BYOK (DeepSeek, OpenRouter, Ollama, etc.)." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "三选一：官方 Copilot CLI、官方 Claude CLI，或 Copilot CLI + BYOK（DeepSeek、OpenRouter、Ollama 等）。"
+          }
+        }
+      }
+    },
     "Choose or enter a local folder (e.g. ~/projects/my-app)" : {
       "localizations" : {
         "zh-Hans" : {
@@ -1136,22 +1139,22 @@
         }
       }
     },
-    "Clean · %lld ahead" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "工作区干净 · 领先 %lld 提交"
-          }
-        }
-      }
-    },
     "Clean working tree (no git diff)" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "工作区干净（无 git diff）"
+          }
+        }
+      }
+    },
+    "Clean · %lld ahead" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "工作区干净 · 领先 %lld 提交"
           }
         }
       }
@@ -1202,67 +1205,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "清空当前日志"
-          }
-        }
-      }
-    },
-    "CLI and sign-in" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "CLI 引擎与官方登录"
-          }
-        }
-      }
-    },
-    "CLI provider" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "CLI 引擎"
-          }
-        }
-      }
-    },
-    "CLI ready" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "CLI 已就绪"
-          }
-        }
-      }
-    },
-    "CLI runtime" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "CLI 运行时"
-          }
-        }
-      }
-    },
-    "CLI setup needed" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "CLI 待配置"
-          }
-        }
-      }
-    },
-    "CLI tools for this agent" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "常用 CLI 工具 · 当前 Agent 独立启用"
           }
         }
       }
@@ -1328,7 +1270,6 @@
       }
     },
     "Coming later" : {
-      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -1409,7 +1350,6 @@
       }
     },
     "Configuration" : {
-      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -1450,7 +1390,6 @@
       }
     },
     "Configure the local CLI for each agent. Sign-in uses the provider’s OAuth flow; SFMule does not store credentials." : {
-      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -1900,6 +1839,16 @@
         }
       }
     },
+    "Custom Roles" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自定义角色"
+          }
+        }
+      }
+    },
     "Custom model ID" : {
       "localizations" : {
         "zh-Hans" : {
@@ -1930,16 +1879,6 @@
         }
       }
     },
-    "Custom Roles" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "自定义角色"
-          }
-        }
-      }
-    },
     "Data folder: %@" : {
       "localizations" : {
         "zh-Hans" : {
@@ -1956,6 +1895,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "默认 CLI 引擎"
+          }
+        }
+      }
+    },
+    "Default for local development: work directly in your project folder (e.g. on main) so you can run and verify changes right away. SFMule does not clone it, create branches/worktrees/PRs, or commit and push automatically." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本地开发默认模式：直接在项目目录（如 main）修改与验证，改完即可直接运行检查；不克隆仓库、不开分支/Worktree/PR，也不会自动 commit 或 push。"
           }
         }
       }
@@ -1986,6 +1935,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "默认执行权限策略"
+          }
+        }
+      }
+    },
+    "Default runtime" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "默认运行方式"
           }
         }
       }
@@ -2191,7 +2150,6 @@
       }
     },
     "Diff" : {
-      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -2221,22 +2179,22 @@
         }
       }
     },
-    "Disabled — will not auto-respond to mentions or threads" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已停用 — 不会响应 @ 或自动意图路由"
-          }
-        }
-      }
-    },
     "Disabled tools are hidden from the model. Enabled tools follow your workspace permission mode." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "关闭的工具对模型不可见；开启的工具按工作区权限策略执行。"
+          }
+        }
+      }
+    },
+    "Disabled — will not auto-respond to mentions or threads" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已停用 — 不会响应 @ 或自动意图路由"
           }
         }
       }
@@ -2257,6 +2215,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "显示名（留空取默认）"
+          }
+        }
+      }
+    },
+    "Do you want agents to edit directly in your local folder, or create separate Git branches per thread?" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本地开发默认直接修改当前目录，方便即时运行验证；如确实需要为每条话题隔离分支，再选 Git 分支模式。"
           }
         }
       }
@@ -2291,11 +2259,7 @@
         }
       }
     },
-    "e.g. claude-sonnet-4-20250514 / deepseek-chat" : {
-
-    },
     "Each thread has a shared, read-only Markdown transcript (`threads/T-<id>.md`). Mention `@engineer` for a clear task, `@pm` or `@researcher` to explore an idea, and `@qa` to check the result." : {
-      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -2385,11 +2349,8 @@
         }
       }
     },
-    "Enter a custom model ID (e.g. claude-sonnet-4-20250514 / deepseek-chat)" : {
-
-    },
+    "Enter a custom model ID (e.g. claude-sonnet-4-20250514 / deepseek-chat)" : {},
     "Enter a custom model ID (e.g. gemini-4-neon)" : {
-      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -2439,9 +2400,7 @@
         }
       }
     },
-    "Extension source" : {
-
-    },
+    "Extension source" : {},
     "Extensions for @%@" : {
       "localizations" : {
         "zh-Hans" : {
@@ -2473,7 +2432,6 @@
       }
     },
     "Files: %lld" : {
-      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -2523,9 +2481,7 @@
         }
       }
     },
-    "Finder" : {
-
-    },
+    "Finder" : {},
     "Finishing setup…" : {
       "localizations" : {
         "zh-Hans" : {
@@ -2566,19 +2522,7 @@
         }
       }
     },
-    "Found ~/.claude. Support is coming later." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "检测到 ~/.claude 配置目录（适配器将在第二阶段启用）"
-          }
-        }
-      }
-    },
     "Found a Claude Code sign-in. Support is coming later." : {
-      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -2589,7 +2533,6 @@
       }
     },
     "Found local Copilot CLI configuration (~/.copilot)." : {
-      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -2600,12 +2543,21 @@
       }
     },
     "Found local GitHub CLI credentials." : {
-      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "已检测到本机 GitHub 登录凭据"
+          }
+        }
+      }
+    },
+    "Found ~/.claude. Support is coming later." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "检测到 ~/.claude 配置目录（适配器将在第二阶段启用）"
           }
         }
       }
@@ -2660,8 +2612,16 @@
         }
       }
     },
-    "Git" : {
-
+    "Git" : {},
+    "Git branches (clone + worktree per thread)" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Git 分支隔离（克隆 + 每话题独立 Worktree）"
+          }
+        }
+      }
     },
     "Git repository (clone + worktrees)" : {
       "localizations" : {
@@ -2693,6 +2653,36 @@
         }
       }
     },
+    "HTTPS URL for SKILL.md or a local skill file or folder" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "HTTPS SKILL.md 地址或本地 Skill 文件/目录"
+          }
+        }
+      }
+    },
+    "HTTPS, SSH, or local Git repository path" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "https://github.com/owner/repo.git 或 git@github.com:owner/repo.git 或本地路径"
+          }
+        }
+      }
+    },
+    "Hide PR form" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "收起 PR"
+          }
+        }
+      }
+    },
     "Hide inspector" : {
       "localizations" : {
         "zh-Hans" : {
@@ -2709,16 +2699,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "收起输出"
-          }
-        }
-      }
-    },
-    "Hide PR form" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "收起 PR"
           }
         }
       }
@@ -2753,32 +2733,6 @@
         }
       }
     },
-    "HTTPS URL for SKILL.md or a local skill file or folder" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "HTTPS SKILL.md 地址或本地 Skill 文件/目录"
-          }
-        }
-      }
-    },
-    "HTTPS, SSH, or local Git repository path" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "https://github.com/owner/repo.git 或 git@github.com:owner/repo.git 或本地路径"
-          }
-        }
-      }
-    },
-    "https://api.deepseek.com/v1" : {
-
-    },
-    "https://github.com/owner/repo" : {
-
-    },
     "Implementation & bug fix" : {
       "localizations" : {
         "zh-Hans" : {
@@ -2789,22 +2743,22 @@
         }
       }
     },
-    "Import an external skill? Verify the source and instructions in SKILL.md first. It applies only to this agent." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "导入外部 Skill？请先核对来源与 SKILL.md 中的指令。仅此 Agent 加载。"
-          }
-        }
-      }
-    },
     "Import CLI usage…" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "补录 CLI 用量…"
+          }
+        }
+      }
+    },
+    "Import an external skill? Verify the source and instructions in SKILL.md first. It applies only to this agent." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "导入外部 Skill？请先核对来源与 SKILL.md 中的指令。仅此 Agent 加载。"
           }
         }
       }
@@ -2840,12 +2794,21 @@
       }
     },
     "In %@ / Out %@ · Credits %@ · Calls %@" : {
-      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "In %@ / Out %@ · Credits %@（%@ 次）"
+          }
+        }
+      }
+    },
+    "In Copilot CLI" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copilot CLI 已装"
           }
         }
       }
@@ -2901,7 +2864,6 @@
       }
     },
     "Install `%@` on this Mac first." : {
-      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -2911,9 +2873,7 @@
         }
       }
     },
-    "Install in Terminal…" : {
-
-    },
+    "Install in Terminal…" : {},
     "Install selected" : {
       "localizations" : {
         "zh-Hans" : {
@@ -2955,7 +2915,6 @@
       }
     },
     "Install with: brew install --cask copilot-cli" : {
-      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -3035,8 +2994,16 @@
         }
       }
     },
-    "Keychain 已存" : {
-
+    "Keychain 已存" : {},
+    "LLM provider (BYOK)" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LLM 服务商（BYOK）"
+          }
+        }
+      }
     },
     "Last reply: %@" : {
       "localizations" : {
@@ -3059,7 +3026,6 @@
       }
     },
     "Legacy logs do not identify their sessions and are kept separate." : {
-      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -3070,23 +3036,11 @@
       }
     },
     "Legacy shared log" : {
-      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "旧版混合日志"
-          }
-        }
-      }
-    },
-    "Live activity" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "实时活动"
           }
         }
       }
@@ -3101,22 +3055,22 @@
         }
       }
     },
+    "Live activity" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "实时活动"
+          }
+        }
+      }
+    },
     "Live logs and token usage" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "查看实时日志与 Token 消耗"
-          }
-        }
-      }
-    },
-    "LLM provider (BYOK)" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "LLM 服务商（BYOK）"
           }
         }
       }
@@ -3211,6 +3165,16 @@
         }
       }
     },
+    "Local MCP service: 127.0.0.1:%u/mcp" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本机 HTTP MCP 服务已运行：127.0.0.1:%u/mcp"
+          }
+        }
+      }
+    },
     "Local folder" : {
       "localizations" : {
         "zh-Hans" : {
@@ -3221,12 +3185,12 @@
         }
       }
     },
-    "Local folder · No worktree" : {
+    "Local folder (direct on main, recommended)" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "本地目录 · 无 Worktree"
+            "value" : "本地目录（直接在 main 开发，推荐）"
           }
         }
       }
@@ -3241,22 +3205,22 @@
         }
       }
     },
+    "Local folder · No worktree" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本地目录 · 无 Worktree"
+          }
+        }
+      }
+    },
     "Local log size and visible turn and entry counts" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "本地日志大小、当前窗口中的回合和条目数量"
-          }
-        }
-      }
-    },
-    "Local MCP service: 127.0.0.1:%u/mcp" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "本机 HTTP MCP 服务已运行：127.0.0.1:%u/mcp"
           }
         }
       }
@@ -3347,6 +3311,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "MAI Code 2 Flash（极速轻量 · 适合简单任务）"
+          }
+        }
+      }
+    },
+    "MCP Servers" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MCP 服务"
+          }
+        }
+      }
+    },
+    "MCP bridge: http://127.0.0.1:%u/mcp" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MCP 写入桥接：http://127.0.0.1:%u/mcp"
+          }
+        }
+      }
+    },
+    "MCP servers for this agent" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MCP 服务 · 当前 Agent 独立启用"
           }
         }
       }
@@ -3461,37 +3455,6 @@
         }
       }
     },
-    "MCP bridge: http://127.0.0.1:%u/mcp" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "MCP 写入桥接：http://127.0.0.1:%u/mcp"
-          }
-        }
-      }
-    },
-    "MCP Servers" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "MCP 服务"
-          }
-        }
-      }
-    },
-    "MCP servers for this agent" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "MCP 服务 · 当前 Agent 独立启用"
-          }
-        }
-      }
-    },
     "Members" : {
       "localizations" : {
         "zh-Hans" : {
@@ -3593,7 +3556,6 @@
       }
     },
     "New thread" : {
-      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -3604,12 +3566,32 @@
       }
     },
     "New turn" : {
-      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "新回合"
+          }
+        }
+      }
+    },
+    "New workspaces and agents use this default CLI and model. You can change them for any agent later." : {},
+    "New workspaces and agents use this default model. You can change the model for any agent later." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这里选好的模型会作为后续新建工作区和 Agent 的默认模型，每个 Agent 也可以随时单独改配。"
+          }
+        }
+      }
+    },
+    "New workspaces and agents use this default runtime and model. You can change them for any agent later." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新建工作区与 Agent 将默认使用这里的运行方式与模型，后续可按单个 Agent 随时调整。"
           }
         }
       }
@@ -3620,20 +3602,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "新建工作区…"
-          }
-        }
-      }
-    },
-    "New workspaces and agents use this default CLI and model. You can change them for any agent later." : {
-
-    },
-    "New workspaces and agents use this default model. You can change the model for any agent later." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "这里选好的模型会作为后续新建工作区和 Agent 的默认模型，每个 Agent 也可以随时单独改配。"
           }
         }
       }
@@ -3664,6 +3632,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "下一步：创建工作区"
+          }
+        }
+      }
+    },
+    "No CLI session" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未建立 CLI 会话"
+          }
+        }
+      }
+    },
+    "No PR or branch changes yet" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "当前分支或 PR 暂无代码改动"
           }
         }
       }
@@ -3748,33 +3736,8 @@
         }
       }
     },
-    "No CLI session" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "未建立 CLI 会话"
-          }
-        }
-      }
-    },
-    "no CLI session ID yet" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "尚未取得 CLI 会话 ID"
-          }
-        }
-      }
-    },
-    "No credentials found. Sign in with CLI to run copilot login, or configure a BYOK provider." : {
-
-    },
+    "No credentials found. Sign in with CLI to run copilot login, or configure a BYOK provider." : {},
     "No credentials found. Use Sign in with CLI to run copilot login." : {
-      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -3830,16 +3793,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "暂无 Plan 文档。Agent 可通过 `thread_save_plan` 输出方案，你也可以直接在这里编写，或在仓库放置 `plan.md` / `docs/roadmap.md`。"
-          }
-        }
-      }
-    },
-    "No PR or branch changes yet" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "当前分支或 PR 暂无代码改动"
           }
         }
       }
@@ -3915,7 +3868,6 @@
       }
     },
     "No uncommitted or branch changes in this workspace" : {
-      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -3936,7 +3888,6 @@
       }
     },
     "No usage reported yet. Select an agent for its activity and details." : {
-      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -3966,11 +3917,8 @@
         }
       }
     },
-    "Not signed in. Sign in with CLI to run claude auth login, or configure a custom Anthropic-compatible provider." : {
-
-    },
+    "Not signed in. Sign in with CLI to run claude auth login, or configure a custom Anthropic-compatible provider." : {},
     "Not signed in. Use the button below to run claude auth login in Terminal." : {
-      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -3991,7 +3939,6 @@
       }
     },
     "Only selected MCP servers are enabled; the SFMule bridge is always available. Saved changes apply on the next turn." : {
-      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -4052,7 +3999,6 @@
       }
     },
     "Optional" : {
-      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -4078,6 +4024,27 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "输出"
+          }
+        }
+      }
+    },
+    "PR #%lld" : {},
+    "PR #%lld · %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "PR #%1$lld · %2$@"
+          }
+        }
+      }
+    },
+    "PR title" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PR 标题"
           }
         }
       }
@@ -4128,29 +4095,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "仅对当前 Agent 生效的插件。"
-          }
-        }
-      }
-    },
-    "PR #%lld" : {
-
-    },
-    "PR #%lld · %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "PR #%1$lld · %2$@"
-          }
-        }
-      }
-    },
-    "PR title" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "PR 标题"
           }
         }
       }
@@ -4356,7 +4300,6 @@
       }
     },
     "Reasoning: %@" : {
-      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -4387,7 +4330,6 @@
       }
     },
     "Refresh changes and activity" : {
-      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -4707,6 +4649,16 @@
         }
       }
     },
+    "Role Summary" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "角色概览"
+          }
+        }
+      }
+    },
     "Role and custom skills stored in this agent’s private skills/ folder." : {
       "localizations" : {
         "zh-Hans" : {
@@ -4733,16 +4685,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "角色名称（必填，例如 DevOps / Security Reviewer）"
-          }
-        }
-      }
-    },
-    "Role Summary" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "角色概览"
           }
         }
       }
@@ -4778,7 +4720,6 @@
       }
     },
     "Run setup again to check the CLI, choose a model, and create a workspace. Existing workspaces are kept." : {
-      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -4788,9 +4729,7 @@
         }
       }
     },
-    "Run setup again to check the CLI, configure BYOK, choose a model, and create a workspace. Existing workspaces are kept." : {
-
-    },
+    "Run setup again to check the CLI, configure BYOK, choose a model, and create a workspace. Existing workspaces are kept." : {},
     "Running" : {
       "localizations" : {
         "zh-Hans" : {
@@ -4811,6 +4750,16 @@
         }
       }
     },
+    "Runtime" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "运行方式"
+          }
+        }
+      }
+    },
     "Runtime & Model" : {
       "localizations" : {
         "zh-Hans" : {
@@ -4821,6 +4770,69 @@
         }
       }
     },
+    "SFMule" : {},
+    "SFMule clones the repository into a managed folder and creates a separate Git branch and worktree for each thread, with PR creation and merge." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SFMule 会把仓库克隆到托管目录，并为每条话题创建独立 Git 分支与 Worktree，支持提交和合并 PR。"
+          }
+        }
+      }
+    },
+    "SFMule clones the repository into a managed folder. Each new thread gets its own Git worktree and branch, with support for creating and merging pull requests." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SFMule 会把仓库克隆到托管目录。每条新话题都有独立的 Git Worktree 和分支，可创建和合并 PR。"
+          }
+        }
+      }
+    },
+    "SFMule logs" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SFMule 运行日志"
+          }
+        }
+      }
+    },
+    "SFMule mascot" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SFMule 吉祥物"
+          }
+        }
+      }
+    },
+    "SFMule stores chats, agent settings, and attachments in %@/<id>/. Deleting this workspace does not move or delete your local folder." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "安全说明：SFMule 仅在 %@/<id>/ 保存聊天、Agent 配置与附件；删除工作区不会删除或移动你的本机目录。"
+          }
+        }
+      }
+    },
+    "SFMule uses your local CLI, such as Copilot CLI. It does not bundle Node.js. Sign in through the CLI to get started." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SFMule 直接托管你本机的 CLI 工具（如 Copilot CLI），无需内置 Node.js。未登录时请先完成官方登录。"
+          }
+        }
+      }
+    },
+    "SFMule 将打开 macOS 终端并执行官方安装命令：\n%@\n\n安装完成后请返回本页点击「重新检测」。" : {},
+    "SFMule 将打开 macOS 终端并执行官方安装命令：\n%@\n\n安装完成后请返回点击「重新检测」。" : {},
     "Save" : {
       "localizations" : {
         "zh-Hans" : {
@@ -4842,7 +4854,6 @@
       }
     },
     "Save configuration" : {
-      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -4973,7 +4984,6 @@
       }
     },
     "Select the agents to start with. They use %@ unless you pick another model. You can add or remove agents later." : {
-      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -4983,9 +4993,7 @@
         }
       }
     },
-    "Selected" : {
-
-    },
+    "Selected" : {},
     "Selected: %@" : {
       "localizations" : {
         "zh-Hans" : {
@@ -5006,11 +5014,8 @@
         }
       }
     },
-    "Server" : {
-
-    },
+    "Server" : {},
     "Session" : {
-      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -5031,7 +5036,6 @@
       }
     },
     "Session: %@" : {
-      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -5061,69 +5065,6 @@
         }
       }
     },
-    "SFMule" : {
-
-    },
-    "sfmule (local workspace bridge)" : {
-
-    },
-    "SFMule clones the repository into a managed folder. Each new thread gets its own Git worktree and branch, with support for creating and merging pull requests." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "SFMule 会把仓库克隆到托管目录。每条新话题都有独立的 Git Worktree 和分支，可创建和合并 PR。"
-          }
-        }
-      }
-    },
-    "SFMule logs" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "SFMule 运行日志"
-          }
-        }
-      }
-    },
-    "SFMule mascot" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "SFMule 吉祥物"
-          }
-        }
-      }
-    },
-    "SFMule stores chats, agent settings, and attachments in %@/<id>/. Deleting this workspace does not move or delete your local folder." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "安全说明：SFMule 仅在 %@/<id>/ 保存聊天、Agent 配置与附件；删除工作区不会删除或移动你的本机目录。"
-          }
-        }
-      }
-    },
-    "SFMule uses your local CLI, such as Copilot CLI. It does not bundle Node.js. Sign in through the CLI to get started." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "SFMule 直接托管你本机的 CLI 工具（如 Copilot CLI），无需内置 Node.js。未登录时请先完成官方登录。"
-          }
-        }
-      }
-    },
-    "SFMule 将打开 macOS 终端并执行官方安装命令：\n%@\n\n安装完成后请返回本页点击「重新检测」。" : {
-
-    },
-    "SFMule 将打开 macOS 终端并执行官方安装命令：\n%@\n\n安装完成后请返回点击「重新检测」。" : {
-
-    },
     "Shared read-only transcripts: threads/T-<id>.md in each workspace" : {
       "localizations" : {
         "zh-Hans" : {
@@ -5145,7 +5086,6 @@
       }
     },
     "Show details" : {
-      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -5165,8 +5105,17 @@
         }
       }
     },
+    "Showing plugins already installed in your Copilot CLI and curated engineering plugins. Search above to browse the full catalog." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "默认展示你本机 Copilot CLI 已安装的插件与精选工程插件，上方输入关键词可搜索全部目录。"
+          }
+        }
+      }
+    },
     "Sign in again" : {
-      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -5287,7 +5236,6 @@
       }
     },
     "Skills and plugins for this agent" : {
-      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -5368,7 +5316,6 @@
       }
     },
     "Start a thread with a title, a task, and an @mention" : {
-      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -5439,7 +5386,6 @@
       }
     },
     "Steps: %lld · Tool calls: %lld" : {
-      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -5499,9 +5445,7 @@
         }
       }
     },
-    "Supports GitHub Copilot CLI and Claude Code CLI. Sign-in uses the provider’s OAuth flow; when not installed, you can confirm to install in Terminal." : {
-
-    },
+    "Supports GitHub Copilot CLI and Claude Code CLI. Sign-in uses the provider’s OAuth flow; when not installed, you can confirm to install in Terminal." : {},
     "Switch account in Terminal…" : {
       "localizations" : {
         "zh-Hans" : {
@@ -5513,7 +5457,6 @@
       }
     },
     "Switch or create a workspace" : {
-      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -5543,23 +5486,22 @@
         }
       }
     },
-    "System instructions" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "系统指令"
-          }
-        }
-      }
-    },
     "System Instructions" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "系统指令（AGENT.md）"
+          }
+        }
+      }
+    },
+    "System instructions" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "系统指令"
           }
         }
       }
@@ -5604,6 +5546,16 @@
         }
       }
     },
+    "The CLI history references a thread outside this workspace." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CLI 历史引用的 Thread 不属于当前工作区"
+          }
+        }
+      }
+    },
     "The agent or workspace changed. Reopen configuration." : {
       "localizations" : {
         "zh-Hans" : {
@@ -5624,16 +5576,6 @@
         }
       }
     },
-    "The CLI history references a thread outside this workspace." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "CLI 历史引用的 Thread 不属于当前工作区"
-          }
-        }
-      }
-    },
     "The local SFMule bridge is always active. Toggle any extra MCP servers discovered on this Mac." : {
       "localizations" : {
         "zh-Hans" : {
@@ -5645,7 +5587,6 @@
       }
     },
     "The model cannot see disabled tools. Enabled tools still require approval in Ask mode." : {
-      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -5775,16 +5716,6 @@
         }
       }
     },
-    "this workspace" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "此工作区"
-          }
-        }
-      }
-    },
     "This workspace has no local folder or Git repository." : {
       "localizations" : {
         "zh-Hans" : {
@@ -5805,18 +5736,7 @@
         }
       }
     },
-    "Thread .md" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "原文 .md"
-          }
-        }
-      }
-    },
     "Thread #%lld" : {
-      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -5827,12 +5747,21 @@
       }
     },
     "Thread #%lld · New turn" : {
-      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "话题 #%lld · 新回合"
+          }
+        }
+      }
+    },
+    "Thread .md" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "原文 .md"
           }
         }
       }
@@ -5887,8 +5816,17 @@
         }
       }
     },
+    "Tip: For local repositories, Local folder mode lets agents edit directly on your current branch (such as main) so you can run and verify changes immediately without extra branches or PRs." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "提示：本地仓库使用「本地目录」模式可直接基于 main 开发并立即运行验证，无需额外建分支或走 PR 合入。"
+          }
+        }
+      }
+    },
     "Toggle the changes and activity inspector" : {
-      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -5949,7 +5887,6 @@
       }
     },
     "Trigger message" : {
-      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -5979,15 +5916,23 @@
         }
       }
     },
-    "UI" : {
-
-    },
+    "UI" : {},
     "UI & UX design" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "界面与交互设计"
+          }
+        }
+      }
+    },
+    "UX Designer" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "UX 设计师"
           }
         }
       }
@@ -6063,7 +6008,6 @@
       }
     },
     "Usage" : {
-      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -6079,6 +6023,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "补录失败：%@"
+          }
+        }
+      }
+    },
+    "Use local folder" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "改用本地目录"
           }
         }
       }
@@ -6113,22 +6067,22 @@
         }
       }
     },
-    "UX Designer" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "UX 设计师"
-          }
-        }
-      }
-    },
     "View %@" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "查看 %@"
+          }
+        }
+      }
+    },
+    "View SFMule logs (logs/app.jsonl)" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "查看 SFMule App 运行日志 (logs/app.jsonl)"
           }
         }
       }
@@ -6149,16 +6103,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "查看文件"
-          }
-        }
-      }
-    },
-    "View SFMule logs (logs/app.jsonl)" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "查看 SFMule App 运行日志 (logs/app.jsonl)"
           }
         }
       }
@@ -6193,12 +6137,8 @@
         }
       }
     },
-    "Wire API" : {
-
-    },
-    "Wire Model" : {
-
-    },
+    "Wire API" : {},
+    "Wire Model" : {},
     "Work directly in one local folder. SFMule does not clone it, create worktrees or pull requests, or commit and push automatically. All threads share the folder." : {
       "localizations" : {
         "zh-Hans" : {
@@ -6220,7 +6160,6 @@
       }
     },
     "Working…" : {
-      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -6340,66 +6279,103 @@
         }
       }
     },
-    "不使用 BYOK（走 CLI 原生官方认证）" : {
-
+    "e.g. claude-sonnet-4-20250514 / deepseek-chat" : {},
+    "https://api.deepseek.com/v1" : {},
+    "https://github.com/owner/repo" : {},
+    "no CLI session ID yet" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "尚未取得 CLI 会话 ID"
+          }
+        }
+      }
     },
-    "例如 DeepSeek / Local Ollama" : {
-
+    "sfmule (local workspace bridge)" : {},
+    "this workspace" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此工作区"
+          }
+        }
+      }
     },
-    "例如 deepseek-chat / claude-sonnet-4-20250514" : {
-
+    "· %@" : {},
+    "· %@ credits" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "· %@ 个积分"
+          }
+        }
+      }
     },
-    "保存" : {
-
+    "· %@ tokens" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "· %@ 个 Token"
+          }
+        }
+      }
     },
-    "保存中…" : {
-
+    "— means not reported; ≥ includes only known usage. AI Credits and Premium Requests are different measures." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "— 表示未上报，≥ 表示仅含已知用量。AI Credits 不等于 Premium Requests。"
+          }
+        }
+      }
     },
-    "全局默认" : {
-
+    "• %@" : {},
+    "↑↓ Select   Tab / Enter Insert   Esc Close" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "↑↓ 选择   Tab / Enter 补齐   Esc 关闭"
+          }
+        }
+      }
     },
-    "删除" : {
-
+    "✓ %@" : {},
+    "✕ Failed" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "✕ 失败"
+          }
+        }
+      }
     },
-    "删除并清除 Keychain 凭据" : {
-
-    },
-    "删除自定义 Provider「%@」？" : {
-
-    },
-    "协议类型" : {
-
-    },
-    "取消" : {
-
-    },
-    "取消默认" : {
-
-    },
-    "同意在终端安装 %@？" : {
-
-    },
-    "同意并在终端安装" : {
-
-    },
-    "复制" : {
-
-    },
-    "复制安装命令" : {
-
-    },
-    "尚未检测到已有 BYOK 配置。若你使用官方账号登录，可直接跳过；若想使用 DeepSeek / Ollama 等自备模型，点击右上角「配置 BYOK…」。" : {
-
-    },
-    "尚未配置自定义 LLM Provider。添加后可设为全局默认，或在单个 Agent 的「配置与指令」页单独绑定。" : {
-
-    },
-    "已保存在 Keychain" : {
-
-    },
-    "已删除的 Profile（%@）" : {
-
-    },
+    "不使用 BYOK（走 CLI 原生官方认证）" : {},
+    "例如 DeepSeek / Local Ollama" : {},
+    "例如 deepseek-chat / claude-sonnet-4-20250514" : {},
+    "保存" : {},
+    "保存中…" : {},
+    "全局默认" : {},
+    "删除" : {},
+    "删除并清除 Keychain 凭据" : {},
+    "删除自定义 Provider「%@」？" : {},
+    "协议类型" : {},
+    "取消" : {},
+    "取消默认" : {},
+    "同意在终端安装 %@？" : {},
+    "同意并在终端安装" : {},
+    "复制" : {},
+    "复制安装命令" : {},
+    "尚未检测到已有 BYOK 配置。若你使用官方账号登录，可直接跳过；若想使用 DeepSeek / Ollama 等自备模型，点击右上角「配置 BYOK…」。" : {},
+    "尚未配置自定义 LLM Provider。添加后可设为全局默认，或在单个 Agent 的「配置与指令」页单独绑定。" : {},
+    "已保存在 Keychain" : {},
+    "已删除的 Profile（%@）" : {},
     "已启用默认 BYOK：%@（%@）" : {
       "localizations" : {
         "en" : {
@@ -6410,18 +6386,10 @@
         }
       }
     },
-    "已复制" : {
-
-    },
-    "已通过默认 BYOK「%@」就绪，可跳过官方 OAuth。" : {
-
-    },
-    "已通过默认 BYOK「%@」就绪（可免官方 OAuth）。" : {
-
-    },
-    "强制使用原生 CLI 认证" : {
-
-    },
+    "已复制" : {},
+    "已通过默认 BYOK「%@」就绪（可免官方 OAuth）。" : {},
+    "已通过默认 BYOK「%@」就绪，可跳过官方 OAuth。" : {},
+    "强制使用原生 CLI 认证" : {},
     "当前已启用全局默认 BYOK「%@」，运行时将优先使用 Wire Model：%@" : {
       "localizations" : {
         "en" : {
@@ -6432,84 +6400,32 @@
         }
       }
     },
-    "恢复预设默认值" : {
-
-    },
-    "所选 BYOK「%@」尚未保存 Keychain API Key，请先编辑补填。" : {
-
-    },
-    "支持 DeepSeek、OpenRouter、Ollama、Anthropic、OpenAI 等；API Key 仅存 macOS Keychain。" : {
-
-    },
-    "支持 DeepSeek、OpenRouter、Ollama、OpenAI、Anthropic、Azure、Google Gemini 及自定义端点。API Key 仅存 macOS Keychain。" : {
-
-    },
-    "本地离线" : {
-
-    },
-    "本地离线模式（Offline）" : {
-
-    },
-    "本地离线预设无需 API Key" : {
-
-    },
-    "添加 Provider" : {
-
-    },
-    "添加自定义 LLM Provider（BYOK）" : {
-
-    },
-    "清除 Key" : {
-
-    },
-    "留空保持现有 Keychain 凭据不变，或输入新 Key 覆盖" : {
-
-    },
-    "绑定此 Provider 的 Agent 将自动恢复为跟随全局默认设置，同时从 macOS Keychain 删除对应 API Key。" : {
-
-    },
-    "编辑" : {
-
-    },
-    "编辑自定义 LLM Provider（BYOK）" : {
-
-    },
-    "缺少 API Key" : {
-
-    },
-    "自动（默认）" : {
-
-    },
-    "自定义 LLM Provider（BYOK · 可选）" : {
-
-    },
-    "自定义 LLM Provider（BYOK）" : {
-
-    },
-    "自定义请求头（选填，每行一条 Key: Value）" : {
-
-    },
-    "设为全局默认 BYOK" : {
-
-    },
-    "设为默认" : {
-
-    },
-    "输入 API Key（仅存 macOS Keychain）" : {
-
-    },
-    "配置 BYOK…" : {
-
-    },
-    "配置名称" : {
-
-    },
-    "预设模板" : {
-
-    },
-    "默认 BYOK 配置" : {
-
-    }
+    "恢复预设默认值" : {},
+    "所选 BYOK「%@」尚未保存 Keychain API Key，请先编辑补填。" : {},
+    "支持 DeepSeek、OpenRouter、Ollama、Anthropic、OpenAI 等；API Key 仅存 macOS Keychain。" : {},
+    "支持 DeepSeek、OpenRouter、Ollama、OpenAI、Anthropic、Azure、Google Gemini 及自定义端点。API Key 仅存 macOS Keychain。" : {},
+    "本地离线" : {},
+    "本地离线模式（Offline）" : {},
+    "本地离线预设无需 API Key" : {},
+    "添加 Provider" : {},
+    "添加自定义 LLM Provider（BYOK）" : {},
+    "清除 Key" : {},
+    "留空保持现有 Keychain 凭据不变，或输入新 Key 覆盖" : {},
+    "绑定此 Provider 的 Agent 将自动恢复为跟随全局默认设置，同时从 macOS Keychain 删除对应 API Key。" : {},
+    "编辑" : {},
+    "编辑自定义 LLM Provider（BYOK）" : {},
+    "缺少 API Key" : {},
+    "自动（默认）" : {},
+    "自定义 LLM Provider（BYOK · 可选）" : {},
+    "自定义 LLM Provider（BYOK）" : {},
+    "自定义请求头（选填，每行一条 Key: Value）" : {},
+    "设为全局默认 BYOK" : {},
+    "设为默认" : {},
+    "输入 API Key（仅存 macOS Keychain）" : {},
+    "配置 BYOK…" : {},
+    "配置名称" : {},
+    "预设模板" : {},
+    "默认 BYOK 配置" : {}
   },
   "version" : "1.0"
 }

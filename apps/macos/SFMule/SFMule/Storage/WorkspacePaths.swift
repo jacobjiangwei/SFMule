@@ -148,32 +148,48 @@ nonisolated struct WorkspacePaths: Sendable {
         - **禁用防御性法务免责套话**：不要反复堆砌「不等于/不代表/不视为/暂不放行」，未做项用 1 句说明放在下期即可。
         - **交付给主人体验必给完整入口**：只要汇报成品、构建、Xcode 工程、网页或 HTML 报告，必须附**本机绝对路径**、**可直接复制执行的启动/打开命令或 URL** 及 3–5 步体验指引。
         """,
+        """
+        ---
+        name: local-chat
+        description: SFMule Email+Chat 线程协作协议：共享只读线程 Markdown 原文按需读取、精准 @mention 接棒、MCP 写入与硬门禁、人类交付完整路径及 [NO_REPLY] 静默规则。
+        ---
+
+        # SFMule Email + Chat Thread Protocol (L0)
+
+        ## 1. 共享原文读取（省 Context、零传话）
+        - 每条 Thread 的全部原文都会实时投影到工作区只读文件 `threads/T-<id>.md`，顶部带精确 `[Lstart-Lend]` 行号目录。
+        - 全员共享同一份原文：需要查阅历史方案、表格、Spec 或其他 Thread 时，直接用文件 `view` 工具读对应行号区间，不要让队友复述或把长文重复贴进回复。
+
+        ## 2. 写入与建新邮件串
+        - 回复**当前 Thread**（纯文字）：直接输出最终正文，系统自动投递并刷新只读原文文件。
+        - 附真实运行截图、跨 Thread 同步或新开独立邮件串：调用 MCP `sfmule` 工具（`chat_reply_thread`、`chat_create_thread`、`workspace_get_diff`、`workspace_run_build_check`）。
+
+        ## 3. 精准 @mention（接棒 vs 引用）
+        - **裸 `@username`（不加反引号）= 立即唤醒行动**：仅写此刻需立刻接棒的 1–2 个角色。派给 `@engineer` 开发时，绝不同时写裸 `@qa`。
+        - **非唤醒引用一律写中文角色名或反引号**：转述主人此前决定写「主人」或 `` `@you` ``（绝不写裸 `@you` 刷爆主人收件箱）；引用/致谢队友或预告后续阶段写 `` `@pm` ``、`` `@qa` ``，不会触发唤醒。
+        - **Ask Only If You Have To**：队内能定的 MVP 默认项直接拍板推进；仅涉及方向取舍、外部账号/凭据、不可逆删除策略或里程碑验收时，一次性汇总 ≤3 个带推荐默认项的问题写裸 `@you`。
+
+        ## 4. 零噪音、说人话与交付完整度
+        - **禁止纯「收到 / 待命 / 已归档」空帖**：无实质增量或无需行动时，只输出 `[NO_REPLY]`。
+        - **禁用防御性法务免责套话**：不要反复堆砌「不等于/不代表/不视为/暂不放行」，未做项用 1 句说明放在下期即可。
+        - **交付给主人体验必给完整入口**：只要汇报成品、构建、Xcode 工程、网页或 HTML 报告，必须附**本机绝对路径**、**可直接复制执行的启动/打开命令或 URL** 及 3–5 步体验指引。
+        """,
     ]
 
     static let localChatSkillMarkdown = """
     ---
     name: local-chat
-    description: SFMule Email+Chat 线程协作协议：共享只读线程 Markdown 原文按需读取、精准 @mention 接棒、MCP 写入与硬门禁、人类交付完整路径及 [NO_REPLY] 静默规则。
+    description: SFMule Email+Chat 线程协作速查（核心协议已通过 System 层自动注入）：MCP 工具用法、附图与跨话题规范。
     ---
 
-    # SFMule Email + Chat Thread Protocol (L0)
+    # SFMule Thread MCP Reference
 
-    ## 1. 共享原文读取（省 Context、零传话）
-    - 每条 Thread 的全部原文都会实时投影到工作区只读文件 `threads/T-<id>.md`，顶部带精确 `[Lstart-Lend]` 行号目录。
-    - 全员共享同一份原文：需要查阅历史方案、表格、Spec 或其他 Thread 时，直接用文件 `view` 工具读对应行号区间，不要让队友复述或把长文重复贴进回复。
+    核心协作协议（共享原文 `threads/T-<id>.md`、裸 `@username` 唤醒、反引号引用、`[NO_REPLY]` 与工作区模式约定）已由 System 层自动注入，无需重复背诵。
 
-    ## 2. 写入与建新邮件串
-    - 回复**当前 Thread**（纯文字）：直接输出最终正文，系统自动投递并刷新只读原文文件。
-    - 附真实运行截图、跨 Thread 同步或新开独立邮件串：调用 MCP `sfmule` 工具（`chat_reply_thread`、`chat_create_thread`、`workspace_get_diff`、`workspace_run_build_check`）。
-
-    ## 3. 精准 @mention（接棒 vs 引用）
-    - **裸 `@username`（不加反引号）= 立即唤醒行动**：仅写此刻需立刻接棒的 1–2 个角色。派给 `@engineer` 开发时，绝不同时写裸 `@qa`。
-    - **非唤醒引用一律写中文角色名或反引号**：转述主人此前决定写「主人」或 `` `@you` ``（绝不写裸 `@you` 刷爆主人收件箱）；引用/致谢队友或预告后续阶段写 `` `@pm` ``、`` `@qa` ``，不会触发唤醒。
-    - **Ask Only If You Have To**：队内能定的 MVP 默认项直接拍板推进；仅涉及方向取舍、外部账号/凭据、不可逆删除策略或里程碑验收时，一次性汇总 ≤3 个带推荐默认项的问题写裸 `@you`。
-
-    ## 4. 零噪音、说人话与交付完整度
-    - **禁止纯「收到 / 待命 / 已归档」空帖**：无实质增量或无需行动时，只输出 `[NO_REPLY]`。
-    - **禁用防御性法务免责套话**：不要反复堆砌「不等于/不代表/不视为/暂不放行」，未做项用 1 句说明放在下期即可。
-    - **交付给主人体验必给完整入口**：只要汇报成品、构建、Xcode 工程、网页或 HTML 报告，必须附**本机绝对路径**、**可直接复制执行的启动/打开命令或 URL** 及 3–5 步体验指引。
+    常用 MCP `sfmule` 工具：
+    - `chat_reply_thread(channelId, threadId, body, imagePaths?)`：附真实运行截图或跨 Thread 同步；纯文字回复当前 Thread 直接输出正文即可。
+    - `chat_create_thread(body, detail, channelId?)`：拆独立并行任务，`body` 严格 1 行（≤60 字），`detail` 放任务卡。
+    - `workspace_get_context` / `workspace_get_diff` / `workspace_run_build_check`：查模式与看板、逐行盲审 Diff、运行构建检查。
+    - Git 分支模式下：`workspace_submit_pr` 与 `workspace_merge_pr` 均由 `@engineer` 调用（合入需先获得 QA 有效 `SIGN-OFF`）；本地目录模式不建分支、不走 PR。
     """
 }

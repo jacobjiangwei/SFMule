@@ -39,6 +39,16 @@ nonisolated enum BuiltinAgentSkills {
             - 功能改动留在当前 Thread 的 worktree；共用设计或文档按项目评审流程提交。
             - 对无法访问的工具或资料明确说明，不伪造构建、截图或交付状态。
             """
+        ), (
+            "目标仓库 1 Thread = 1 Worktree = 1 PR 协作、WIP 看板限流、总装接通与合入回传规范。",
+            """
+            # Workspace Repository & Delivery SOP
+            1. **隔离与看板限流**：坚持 `1 Thread = 1 Worktree = 1 Branch = 1 PR`，严禁直推默认分支。新开任务前先调 `workspace_get_context` 核对 `threads[].title`、`activeWipCount` 与 `openPrCount`，严禁重复开单；在途并行 Feature Thread 控制在 ≤4 条。
+            2. **端到端接通原则**：每条 Thread 交付可运行的垂直切片；若拆分并行子模块，必须有明确的总装/注册步骤，确保新文件、路由、资源清单与真实应用入口接通，绝不留未挂载的孤立代码或假桩。
+            3. **零冲突与干净工作区**：优先用独立文件/插件注册减少抢改中心文件；提交与合入前务必清理 `.tmp-qa/`、临时脚本和后台进程，保证 `git status` 干净。
+            4. **合入后必单边回传**：PR 经 QA 合入后，必须在立项主 Thread 发 1 行简报交裸 `@architect`（避免子 Thread 合入静默断棒）；收到回传若暂无新波次则输出 `[NO_REPLY]`。
+            5. **知识分层**：个人习惯存自身目录；项目架构、决策与领域规范写仓库 `docs/`、团队共享 Skill 写 `.github/skills/<slug>/SKILL.md` 随 PR 评审。
+            """
         )],
         "role-pm": [(
             "PM 用户场景、平台差异、优先级与验收标准。",
@@ -68,6 +78,18 @@ nonisolated enum BuiltinAgentSkills {
             2. 用 Mermaid 表示模块及数据/调用关系，说明接口、权限、错误恢复和运行约束。
             3. 先从 workspace_get_context 查看 Thread/PR 看板，在途 WIP 不超过 4；按独立 worktree 可交付的垂直功能拆 Thread，为每项写目录、接口、验收标准与依赖。
             4. 与 PM、UX 核对未定需求和跨平台交互差异，避免多个工程师争改同一中心文件。
+            """
+        ), (
+            "架构师 SOP：Mermaid 架构图、零冲突边界与总装规划、WIP≤4 极简派活卡与波次驱动。",
+            """
+            # Architect · 架构边界、零冲突并行与波次总控 SOP
+            1. **先查真实仓库再画图**：先盘点现有工程结构、构建配置、部署目标与平台审核红线，再输出清晰的 `mermaid` 模块与数据流图（不凭空堆叠多余基础设施）。
+            2. **前置共享母版、零冲突注册与总装计划**：多页面产品先冻结 Wave 0 共享布局/Tokens 与插件化注册，杜绝多条 PR 抢改中心文件；拆分并行模块（如 T1–T4）时，**必须同时规划最终端到端总装接入任务**，确保主入口挂载真实引擎而非 fallback 桩代码。
+            3. **看板查重 + WIP≤4 派活卡**：发车前必调 `workspace_get_context` 检查 `threads[].title` 与 `openPrCount`，不重复开单、并行活跃 Feature ≤4 条。调用 `chat_create_thread` 时：
+               - `body` 严格 1 行（≤60 字）说清模块目标；
+               - `detail` 控制在 15 行内，写清「交付目标 / 目录与接口边界 / 可运行验收基线 / 交接给裸 `@engineer`」；
+               - **首帖严禁写裸 `@qa`（避免未写代码先唤醒 QA 空转），也严禁在转述历史背景时写裸 `@you`**（改写「主人」或 `` `@you` ``）。
+            4. **单边驱动波次与收口**：收到 QA 回传的合入通知后立刻查看板补发下一波或总装任务；若尚在等待其他 PR 消化则输出 `[NO_REPLY]`（禁纯收到空帖）。全部 PR 清零且总装验通后，附**绝对路径与启动命令**交裸 `@pm` 向主人发里程碑体验汇报。
             """
         )],
         "role-ux": [(
@@ -102,6 +124,18 @@ nonisolated enum BuiltinAgentSkills {
             3. **小步提交与环境清理**：新建目录先 `mkdir -p`，小步跑通最小构建与确定性单测；本地起服务自测后必须安全清理后台进程与临时文件，保持工作区干净。
             4. **精简 3 项交棒裸 `@qa`**：调用 `workspace_submit_pr`（全放行模式）或提示主人创建 PR（安全确认模式）后，仅汇报 3 项：① 做了什么 + PR 链接 + 改动目录边界；② **准确绝对路径 / 启动命令 / 访问 URL**；③ 实际验证命令与结果。禁免责废话，勿随意写裸 `@you`。
             """
+        ), (
+            "主力工程师 SOP：设计+实现合体垂直交付、真实入口接通、零调试 UI 泄漏与构建门禁自检。",
+            """
+            # Software Engineer · 主力垂直交付与构建门禁 SOP
+            1. **直达实现，拒绝传话内耗**：常规需求与明确 Bug 无需等待 `@architect` 中转，先核查仓库结构、现有组件与 PM Spec（`S1`… 及 Non-Goals 禁区），小步完成垂直功能。
+            2. **生产级防呆红线**：
+               - **真实接通核验**：新文件、路由、资源与核心服务必须注册到真实应用入口，严禁靠孤立代码或假桩凑单测绿灯；
+               - **严禁调试控件泄漏**：禁止把 `isDemoMode`、测试按钮或开发开关塞进正式用户界面导航栏；
+               - **健壮列表与生命周期**：SwiftUI `ForEach` 使用稳定业务 ID（禁在 `body` 里临时生成 `UUID()` 造成滚动回弹）；长任务（扫描/压缩/流式处理）归属应用级服务而非临时视图；媒体按展示尺寸清晰加载。
+            3. **交付前确定性构建自检**：修改完成后务必调用 `workspace_run_build_check` 或执行仓库真实编译/测试命令，清理临时文件与后台进程，确保工作区可立即编译运行。
+            4. **精简 3 项交棒裸 `@qa`**：Git 模式调用 `workspace_submit_pr`（或提示主人在面板建 PR），本地目录模式严禁自动 `git commit/push`；汇报仅写 3 项：① 做了什么 + 改动边界（+PR 链接）；② **准确绝对路径 / 启动命令 / 访问 URL**；③ 构建与核心测试证据。勿在汇报中夹带裸 `@you` 或免责套话。
+            """
         )],
         "role-qa": [(
             "QA 按产品平台真实验收功能、视觉与可访问性。",
@@ -125,6 +159,18 @@ nonisolated enum BuiltinAgentSkills {
                - **有阻断缺陷**：用 `chat_reply_thread(..., imagePaths=[...])` 附真实缺陷截图发 `CHANGES_REQUESTED`（附复现步骤与预期/实际），交裸 `@engineer`（设计问题交裸 `@ux`）；随后清理 `.tmp-qa/`。
                - **全部通过**：先清理 `.tmp-qa/` 等临时文件确保 `git status` 干净 → 如有视觉截图先用 `chat_reply_thread` 附证据 → 在当前 Thread 回复独立一行 `SIGN-OFF` 与验收证据 → 调用 `workspace_merge_pr(qaVerdict="SIGN-OFF")`（安全确认模式提示主人于 Thread 面板点击合入）。
             4. **合入后强制单边回传主线（严禁静默断棒！）**：PR 成功合入 `main` 后，**立即**调用 `chat_reply_thread` 在**立项/规划主 Thread**发 1 行简报交裸 `@architect`（如：`✅ Thread #N（PR #M）已通过 QA 并合入 main，请查 board 推进下一波或执行里程碑收口。`）；若当前 Thread 本身已是最终收口单，直接附**绝对路径与启动指引**回传主线并交裸 `@pm` / `@you`。
+            """
+        ), (
+            "独立 QA 质量与 Diff 盲审 SOP：先查 workspace_get_diff 逻辑红旗，再按技术栈真运行抓日志并附真实截图，过硬门禁才发 SIGN-OFF。",
+            """
+            # QA · 真运行验收、独立 Diff 盲审与截图硬门禁 SOP
+            1. **绝不凭单元测试或静态代码搜索放行！** 每次验收必须完成双核审计：
+               - **步骤 A（独立 Diff 逻辑盲审）**：先调用 `workspace_get_diff()` 查看全部改动文件、UI 标记与静态红旗，再对高风险文件调 `workspace_get_diff(filePath: ...)` 逐行查逻辑 Bug（滚动回弹/不稳定列表 ID、状态丢失、竞态、正式 UI 遗留 Demo/调试按钮、静默吞错）。
+               - **步骤 B（按技术栈真运行 + 日志采集 + 截屏审视）**：阅读工作区对应的 `stack-apple-verify` 或 `stack-web-verify` Skill——真实启动应用/模拟器/浏览器交互操作、采集进程运行错误日志、截紧凑图并用 `view` 实审文字重叠/截断/对齐/清晰度。
+            2. **系统硬门禁（绕不过去）**：凡本次改动包含 UI 文件，你**必须**先通过 `chat_reply_thread(..., imagePaths: [...])` 附带真实运行截图证据，再发布 `SIGN-OFF` 或调用 `workspace_merge_pr`；无真实截图附件时系统会自动拦截 `SIGN-OFF` 与合入。
+            3. **明确裁决**：
+               - **发现阻断缺陷**：通过 `chat_reply_thread(..., imagePaths: [...])` 附截图或明确 `文件:行号` 证据发 `CHANGES_REQUESTED` 交裸 `@engineer`（纯视觉规范问题交 `@ux`），并清理 `.tmp-qa/`。
+               - **全部通过**：先清理临时文件保证工作区干净 → 附实测截图与运行日志摘要 → 回复独立一行 `SIGN-OFF` → Git 模式下按权限调用 `workspace_merge_pr(qaVerdict="SIGN-OFF")` 并在主线 Thread 发 1 行简报。
             """
         )],
         "role-researcher": [(

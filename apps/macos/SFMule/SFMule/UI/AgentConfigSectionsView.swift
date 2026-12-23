@@ -53,7 +53,7 @@ struct AgentRuntimeConfigSection: View {
     let store: AppStore
     let member: Member
     let config: AgentConfig
-    @Binding var providerDraft: CLIProviderKind
+    @Binding var runtimeChoiceDraft: AgentRuntimeChoice
     @Binding var customProviderDraft: String
     @Binding var selectedModelOption: String
     @Binding var customModelDraft: String
@@ -61,16 +61,17 @@ struct AgentRuntimeConfigSection: View {
     let enabledMCPCount: Int
     let installedSkillsCount: Int
     let installedPluginsCount: Int
+    let onAddBYOK: () -> Void
     let onJumpSection: (AgentWorkbenchSection) -> Void
 
     var body: some View {
-        let cliReady = store.isCLIReady(providerDraft)
+        let cliReady = store.isCLIReady(runtimeChoiceDraft.cliProvider)
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 AgentConfigCard(
                     icon: "cpu",
                     title: "Runtime & Model",
-                    subtitle: "Choose which CLI runtime, BYOK provider, and model power this agent."
+                    subtitle: "Choose official Copilot CLI, official Claude CLI, or Copilot CLI + BYOK."
                 ) {
                     Label(cliReady ? "CLI ready" : "CLI setup needed",
                           systemImage: cliReady ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
@@ -80,40 +81,56 @@ struct AgentRuntimeConfigSection: View {
                         .background((cliReady ? Color.green : Color.orange).opacity(0.14), in: Capsule())
                 } content: {
                     VStack(alignment: .leading, spacing: 12) {
-                        LabeledContent("CLI runtime") {
-                            Picker("CLI runtime", selection: $providerDraft) {
-                                ForEach(CLIProviderKind.allCases) { p in
-                                    Text(p.displayName).tag(p)
+                        LabeledContent("Runtime") {
+                            Picker("Runtime", selection: $runtimeChoiceDraft) {
+                                ForEach(AgentRuntimeChoice.allCases) { choice in
+                                    Text(choice.title).tag(choice)
                                 }
                             }
                             .labelsHidden()
-                            .frame(maxWidth: 320)
+                            .pickerStyle(.segmented)
+                            .frame(maxWidth: 360)
+                            .onChange(of: runtimeChoiceDraft) { _, next in
+                                if next == .copilotBYOK {
+                                    if customProviderDraft == CustomLLMProviderConfig.nativeSentinel {
+                                        customProviderDraft = store.defaultCustomProvider?.id ?? store.customProviders.first?.id ?? ""
+                                    }
+                                } else if !AgentModelCatalog.contains(selectedModelOption, for: next) && selectedModelOption != AgentModelCatalog.customSentinel {
+                                    selectedModelOption = AgentModelCatalog.defaultModel(for: next)
+                                }
+                            }
                         }
 
-                        LabeledContent("LLM provider (BYOK)") {
-                            CustomLLMProviderBindingPicker(store: store, selection: $customProviderDraft)
+                        if runtimeChoiceDraft == .copilotBYOK {
+                            LabeledContent("BYOK Profile") {
+                                HStack(spacing: 8) {
+                                    CustomLLMProviderBindingPicker(store: store, selection: $customProviderDraft)
+                                        .labelsHidden()
+                                        .frame(maxWidth: 260)
+                                    Button("添加…", action: onAddBYOK)
+                                        .buttonStyle(.bordered).controlSize(.small)
+                                }
+                            }
+                        } else {
+                            LabeledContent("Model") {
+                                Picker("Model", selection: $selectedModelOption) {
+                                    ForEach(AgentModelCatalog.options(for: runtimeChoiceDraft)) { opt in
+                                        Text(opt.label).tag(opt.id)
+                                    }
+                                    Divider()
+                                    Text("Custom model ID…").tag(AgentModelCatalog.customSentinel)
+                                }
                                 .labelsHidden()
                                 .frame(maxWidth: 320)
-                        }
-
-                        LabeledContent("Model") {
-                            Picker("Model", selection: $selectedModelOption) {
-                                ForEach(AgentModelCatalog.copilotOptions) { opt in
-                                    Text(opt.label).tag(opt.id)
-                                }
-                                Divider()
-                                Text("Custom model ID…").tag(AgentModelCatalog.customSentinel)
                             }
-                            .labelsHidden()
-                            .frame(maxWidth: 320)
-                        }
 
-                        if selectedModelOption == AgentModelCatalog.customSentinel {
-                            LabeledContent("Custom model ID") {
-                                TextField("e.g. claude-sonnet-4-20250514 / deepseek-chat", text: $customModelDraft)
-                                    .textFieldStyle(.roundedBorder)
-                                    .font(InterfaceTypography.code)
-                                    .frame(maxWidth: 320)
+                            if selectedModelOption == AgentModelCatalog.customSentinel {
+                                LabeledContent("Custom model ID") {
+                                    TextField("e.g. claude-sonnet-4-20250514 / deepseek-chat", text: $customModelDraft)
+                                        .textFieldStyle(.roundedBorder)
+                                        .font(InterfaceTypography.code)
+                                        .frame(maxWidth: 320)
+                                }
                             }
                         }
                     }
