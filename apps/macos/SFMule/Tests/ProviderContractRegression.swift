@@ -40,6 +40,18 @@ enum ProviderContractRegression {
         precondition(!String(describing: resolved).contains("sk-super-secret-value"))
         precondition(!String(reflecting: resolved).contains("sk-super-secret-value"))
         precondition(String(describing: resolved).contains("<redacted>"))
+
+        // Accurate CLI auth probes: empty/unauthenticated configs must not report signed in.
+        precondition(PermissionMode.defaultMode == .allowAll, "Default permission mode should be allowAll")
+        let claudeAuthed = CLIManager.parseClaudeAuthStatusJSON(#"{"loggedIn":true,"authMethod":"oauth"}"#)
+        precondition(claudeAuthed?.loggedIn == true && claudeAuthed?.detail.contains("oauth") == true)
+        let claudeUnauthed = CLIManager.parseClaudeAuthStatusJSON(#"{"loggedIn":false}"#)
+        precondition(claudeUnauthed?.loggedIn == false)
+        precondition(CLIManager.parseClaudeAuthStatusJSON("not json") == nil)
+        precondition(!CLIManager.hasCopilotLoggedInUser(in: Data()))
+        precondition(!CLIManager.hasCopilotLoggedInUser(in: Data("{}".utf8)))
+        precondition(!CLIManager.hasCopilotLoggedInUser(in: Data(#"{"logged_in_users":[]}"#.utf8)))
+        precondition(CLIManager.hasCopilotLoggedInUser(in: Data(#"{"logged_in_users":[{"login":"octocat"}]}"#.utf8)))
     }
 
     private static func legacyMigrationAndProviderBinding(_ paths: WorkspacePaths) async throws {

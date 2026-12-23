@@ -12,7 +12,8 @@ nonisolated struct RolePreset: Identifiable, Hashable, Sendable {
 
 nonisolated enum RolePresets {
     static let coreSkills = ["local-chat", "self-learning", "workspace-repo"]
-    static let defaultSelectedIDs: Set<String> = ["engineer", "qa", "pm", "researcher"]
+    static let coreRoleIDs: Set<String> = ["engineer", "qa", "pm", "researcher"]
+    static var defaultSelectedIDs: Set<String> { Set(all.map(\.id)) }
     static let legacyInstructions: [String: [String]] = [
         "pm": [
             "你是团队的产品经理（PM）。用大白话写清真实用户场景：每个功能具体写到「打开什么页面 → 点哪个按钮/填什么 → 期待界面看到什么结果」，让工程师照做、QA 照着真人点击验收；大项目输出 docs/roadmap.md 拆出可并行 Feature 交给 @architect。需求不清时一次汇总关键问题 @you 确认。",

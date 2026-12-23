@@ -50,6 +50,19 @@ nonisolated struct MessagePage: Codable, Sendable {
     let hasMore: Bool
 }
 
+nonisolated struct ThreadMeta: Identifiable, Codable, Hashable, Sendable {
+    var id: Int64 { threadID }
+    let threadID: Int64
+    let workspaceID: String
+    var parentThreadID: Int64?
+    var status: String
+    var planFilePath: String?
+    var completedAt: Date?
+    var updatedAt: Date
+
+    var isCompleted: Bool { status == "completed" }
+}
+
 nonisolated struct ThreadInboxItem: Identifiable, Codable, Hashable, Sendable {
     var id: Int64 { root.id }
     var root: ChatMessage
@@ -61,6 +74,9 @@ nonisolated struct ThreadInboxItem: Identifiable, Codable, Hashable, Sendable {
     var hasUnread: Bool
     var hasUnreadMention: Bool
     var hasAnyMention: Bool
+    var parentThreadID: Int64? = nil
+    var isCompleted: Bool = false
+    var planFilePath: String? = nil
 }
 
 nonisolated struct ThreadInboxPage: Codable, Sendable {

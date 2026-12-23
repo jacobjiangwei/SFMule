@@ -42,6 +42,7 @@ final class AppStore {
     var agentConfigs: [AgentConfig] = []
     var agentUsages: [String: AgentUsageSummary] = [:]
     var agentStates: [String: AgentLiveState] = [:]
+    var autoRouteByThread: [Int64: IntentRouteDecision] = [:]
     var channelMessages: [ChatMessage] = []
     var channelHasMore = false
     var inboxThreads: [ThreadInboxItem] = []
@@ -54,12 +55,13 @@ final class AppStore {
     private(set) var highlightedMessageID: Int64?
     var quoteTarget: ChatMessage?
     var showDiffInspector = true
-    var inspectorTab: InspectorTab = .diff
+    var inspectorTab: InspectorTab = .plan
     var inspectorAgentID: String?
     var activeThreadChangedFileCount = 0
     var composingNewThread = false
     var mentions: [MentionItem] = []
     var selectedAgentID: String?
+    var selectedAgentSection: AgentWorkbenchSection = .activity
     var activeTab: NavTab = .chat
     var serverPort: UInt16 = 0
     var cliStatuses: [CLIHealthStatus] = []
@@ -71,7 +73,7 @@ final class AppStore {
     var defaultModel: String = AgentModelCatalog.defaultModel {
         didSet { UserDefaults.standard.set(defaultModel, forKey: "sfmule.defaultModel") }
     }
-    var permissionMode: PermissionMode = .confirm {
+    var permissionMode: PermissionMode = .defaultMode {
         didSet {
             UserDefaults.standard.set(permissionMode.rawValue, forKey: "sfmule.permissionMode")
             Task {
@@ -208,6 +210,9 @@ final class AppStore {
             }
             await supervisor.setPermissionHandler { [weak self] agentID, request in
                 await self?.presentPermission(agentID: agentID, request: request)
+            }
+            await supervisor.setAutoRouteHandler { [weak self] threadID, decision in
+                Task { @MainActor [weak self] in self?.autoRouteByThread[threadID] = decision }
             }
             startEventSubscription()
             await refreshCustomProviders()
@@ -422,7 +427,10 @@ final class AppStore {
 
     func switchWorkspace(_ workspaceID: String) async {
         guard deletingWorkspaceID != workspaceID, workspaces.contains(where: { $0.id == workspaceID }) else { return }
-        if activeWorkspaceID != workspaceID { agentUsages = [:] }
+        if activeWorkspaceID != workspaceID {
+            agentUsages = [:]
+            autoRouteByThread = [:]
+        }
         activeWorkspaceID = workspaceID
         openThreadRoot = nil
         setMessageHighlight(nil)
@@ -511,6 +519,24 @@ final class AppStore {
         inspectorAgentID = agentID
         inspectorTab = .runtime
         showDiffInspector = true
+    }
+
+    func selectWorkspace(_ workspaceID: String, tab: NavTab) async {
+        if activeWorkspaceID != workspaceID {
+            await switchWorkspace(workspaceID)
+        }
+        activeTab = tab
+        if tab == .agents {
+            if selectedAgentID == nil || !agents.contains(where: { $0.id == selectedAgentID }) {
+                selectedAgentID = agents.first?.id
+            }
+        }
+    }
+
+    func openAgentConfiguration(_ agentID: String, section: AgentWorkbenchSection = .activity) {
+        selectedAgentID = agentID
+        selectedAgentSection = section
+        activeTab = .agents
     }
 
     func loadChannelMessages(before: Int64?) async {
@@ -936,6 +962,84 @@ final class AppStore {
         }
     }
 
+    func inboxItem(for threadID: Int64) -> ThreadInboxItem? {
+        inboxThreads.first(where: { $0.id == threadID })
+    }
+
+    func subThreads(of parentThreadID: Int64) -> [ThreadInboxItem] {
+        inboxThreads
+            .filter { $0.parentThreadID == parentThreadID }
+            .sorted { $0.id < $1.id }
+    }
+
+    func parentThread(of threadID: Int64) -> ThreadInboxItem? {
+        guard let parentID = inboxItem(for: threadID)?.parentThreadID else { return nil }
+        return inboxItem(for: parentID)
+    }
+
+    func toggleThreadCompleted(_ threadID: Int64) async {
+        guard let wsID = activeWorkspaceID else { return }
+        let currentlyDone = inboxItem(for: threadID)?.isCompleted ?? false
+        do {
+            _ = try await db.setThreadCompleted(threadID: threadID, workspaceID: wsID, completed: !currentlyDone)
+            await refreshInbox(workspaceID: wsID)
+        } catch {
+            statusBanner = error.localizedDescription
+        }
+    }
+
+    @discardableResult
+    func createSubThread(parentThreadID: Int64, title: String, detail: String = "") async -> ChatMessage? {
+        guard let wsID = activeWorkspaceID else { return nil }
+        let trimmedTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedTitle.isEmpty else { return nil }
+        let chID = inboxItem(for: parentThreadID)?.root.channelID
+            ?? selectedChannelID
+            ?? channels.first?.id
+        guard let chID else { return nil }
+        do {
+            let root = try await db.postMessage(
+                channelID: chID, threadID: nil, replyToID: nil,
+                authorID: ChatDatabase.localHumanID, body: trimmedTitle
+            )
+            _ = try await db.setThreadParent(threadID: root.id, workspaceID: wsID, parentThreadID: parentThreadID)
+            if let ws = activeWorkspace, ws.usesWorktrees {
+                Task { _ = try? await self.git.ensureThreadWorktree(workspace: ws, channelID: chID, threadID: root.id, title: trimmedTitle) }
+            }
+            let trimmedDetail = detail.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !trimmedDetail.isEmpty {
+                let reply = try await db.postMessage(
+                    channelID: chID, threadID: root.id, replyToID: root.id,
+                    authorID: ChatDatabase.localHumanID, body: trimmedDetail
+                )
+                Task { await supervisor.handleIncomingMessage(reply) }
+            } else {
+                Task { await supervisor.handleIncomingMessage(root) }
+            }
+            await refreshInbox(workspaceID: wsID)
+            return root
+        } catch {
+            statusBanner = error.localizedDescription
+            return nil
+        }
+    }
+
+    @discardableResult
+    func saveThreadPlan(threadID: Int64, markdown: String) async -> URL? {
+        guard let wsID = activeWorkspaceID else { return nil }
+        do {
+            try paths.ensureWorkspaceDirs(wsID, includeWorktrees: false)
+            let url = paths.threadPlanURL(wsID, threadID: threadID)
+            try markdown.write(to: url, atomically: true, encoding: .utf8)
+            _ = try await db.setThreadPlanPath(threadID: threadID, workspaceID: wsID, planFilePath: url.path)
+            await refreshInbox(workspaceID: wsID)
+            return url
+        } catch {
+            statusBanner = error.localizedDescription
+            return nil
+        }
+    }
+
     private func applyEvent(_ event: StoredEvent) async {
         guard event.workspaceID == nil || event.workspaceID == activeWorkspaceID else { return }
         if event.type == "message.created",
@@ -955,6 +1059,8 @@ final class AppStore {
                 }
                 await refreshInbox(workspaceID: wsID)
             }
+        } else if event.type == "thread.meta_updated", let wsID = activeWorkspaceID {
+            await refreshInbox(workspaceID: wsID)
         } else if event.type == "agent.usage", let wsID = event.workspaceID {
             await refreshAgentUsages(workspaceID: wsID)
         } else if event.type == "thread.worktree_updated",

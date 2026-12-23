@@ -7,6 +7,7 @@ struct AgentSessionLogView: View {
     let agentID: String
     let sessionID: String?
     let sessionStatus: AgentSessionStatus?
+    var compact: Bool = false
 
     private static let pageLimit = 160
     private static let maxLiveEntries = 300
@@ -35,17 +36,51 @@ struct AgentSessionLogView: View {
                 Button("New entries: \(pendingLiveCount) · Jump to latest") { autoScroll = true }
                     .font(.caption).buttonStyle(.borderless)
             }
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 10) {
-                    logDisplayPicker
-                    logSummary
-                    Spacer(minLength: 10)
-                    logActions
-                }.fixedSize(horizontal: true, vertical: false)
-                VStack(alignment: .leading, spacing: 8) {
-                    logDisplayPicker
-                    logSummary
-                    logActions
+            if compact {
+                HStack(spacing: 8) {
+                    Text("Turns: \(timeline.turns.count)")
+                        .font(InterfaceTypography.metadata.monospaced())
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    Toggle("Auto-scroll", isOn: $autoScroll)
+                        .toggleStyle(.checkbox)
+                        .font(InterfaceTypography.metadata)
+                    Menu {
+                        Button(viewMode == "timeline" ? "Switch to Raw log" : "Switch to Timeline") {
+                            viewMode = viewMode == "timeline" ? "raw" : "timeline"
+                        }
+                        Button("Reveal log in Finder") {
+                            Task {
+                                do {
+                                    let url = try await store.logStore.logFileURL(workspaceID: workspaceID, agentID: agentID, sessionID: sessionID)
+                                    store.revealInFinder(url.path)
+                                } catch { errorMessage = error.localizedDescription }
+                            }
+                        }
+                        Divider()
+                        Button("Clear log", role: .destructive) { confirmClear = true }
+                            .disabled(sessionStatus == .running)
+                    } label: {
+                        Image(systemName: "ellipsis.circle")
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                    }
+                    .menuStyle(.borderlessButton)
+                    .fixedSize()
+                }
+            } else {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 10) {
+                        logDisplayPicker
+                        logSummary
+                        Spacer(minLength: 10)
+                        logActions
+                    }.fixedSize(horizontal: true, vertical: false)
+                    VStack(alignment: .leading, spacing: 8) {
+                        logDisplayPicker
+                        logSummary
+                        logActions
+                    }
                 }
             }
 
@@ -186,20 +221,25 @@ struct AgentSessionLogView: View {
     private func turnView(_ turn: CopilotTurnSection, isLatest: Bool) -> some View {
         let isOpen = turnToggleOverrides[turn.id] ?? isLatest
         let durMs = max(0, Int(turn.endedAt.timeIntervalSince(turn.startedAt) * 1000))
-        return VStack(alignment: .leading, spacing: 10) {
+        return VStack(alignment: .leading, spacing: 8) {
             if let body = turn.promptBody, !body.isEmpty {
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack {
-                        Label(turn.promptTitle ?? String(localized: "Trigger message"), systemImage: "person.circle.fill")
-                            .font(InterfaceTypography.secondary.weight(.semibold)).foregroundStyle(.cyan)
-                        Spacer()
-                        Text(turn.startedAt, format: .dateTime.hour().minute().second())
-                            .font(InterfaceTypography.metadata.monospaced()).foregroundStyle(.secondary)
-                    }
-                    Text(body).font(InterfaceTypography.primary).lineLimit(4)
+                HStack(alignment: .top, spacing: 6) {
+                    Image(systemName: "text.quote")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .padding(.top, 2)
+                    Text(body.components(separatedBy: .newlines).first ?? body)
+                        .font(InterfaceTypography.metadata)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2)
+                    Spacer(minLength: 4)
+                    Text(turn.startedAt, format: .dateTime.hour().minute().second())
+                        .font(InterfaceTypography.metadata.monospaced())
+                        .foregroundStyle(.secondary.opacity(0.8))
                 }
-                .padding(10)
-                .background(Color.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 8))
+                .padding(.horizontal, 8)
+                .padding(.vertical, 5)
+                .background(Color.white.opacity(0.035), in: RoundedRectangle(cornerRadius: 6))
             }
 
             Button {

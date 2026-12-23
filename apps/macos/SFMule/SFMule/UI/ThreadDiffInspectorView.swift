@@ -1,11 +1,12 @@
 import SwiftUI
 
 enum InspectorTab: String, CaseIterable {
-    case diff, runtime
+    case plan, diff, runtime
 
     var title: LocalizedStringKey {
         switch self {
-        case .diff: "Diff"
+        case .plan: "Plan"
+        case .diff: "Changes"
         case .runtime: "Activity"
         }
     }
@@ -16,6 +17,7 @@ struct ThreadDiffInspectorView: View {
     let root: ChatMessage
 
     @State private var snapshot: WorkspaceDiffSnapshot?
+    @State private var showUntracked = false
     @State private var selectedFileID: String?
     @State private var diffLines: [RenderedDiffLine] = []
     @State private var redFlags: [String] = []
@@ -33,10 +35,18 @@ struct ThreadDiffInspectorView: View {
         guard let ws = store.activeWorkspace else { return nil }
         if ws.usesWorktrees {
             if let wt = root.worktree, wt.status == "ready" { return (wt.worktreePath, wt.baseBranch) }
-            if let repo = ws.repoPath, !repo.isEmpty { return (repo, ws.defaultBranch) }
             return nil
         }
         return ws.workingDirectoryPath.map { ($0, "") }
+    }
+
+    private var planDirectory: String? {
+        workingScope?.dir ?? store.activeWorkspace?.workingDirectoryPath
+    }
+
+    private var displayedFiles: [ChangedFileDiff] {
+        guard let snap = snapshot else { return [] }
+        return showUntracked ? snap.files : snap.trackedFiles
     }
 
     private var diffScopeKey: String {
@@ -53,7 +63,11 @@ struct ThreadDiffInspectorView: View {
             HStack(spacing: 8) {
                 Picker("", selection: $store.inspectorTab) {
                     ForEach(InspectorTab.allCases, id: \.self) { tab in
-                        Text(tab == .diff && (snapshot?.files.count ?? 0) > 0 ? "Changes (\(snapshot!.files.count))" : tab.title).tag(tab)
+                        if tab == .diff && !displayedFiles.isEmpty {
+                            Text("Changes (\(displayedFiles.count))").tag(tab)
+                        } else {
+                            Text(tab.title).tag(tab)
+                        }
                     }
                 }
                 .labelsHidden().pickerStyle(.segmented).fixedSize()
@@ -61,7 +75,7 @@ struct ThreadDiffInspectorView: View {
                 Button { Task { await refreshAll() } } label: {
                     Image(systemName: "arrow.clockwise").font(.callout)
                 }
-                .buttonStyle(.borderless).help("Refresh changes and activity").disabled(loadingSnapshot)
+                .buttonStyle(.borderless).help("Refresh plan, changes, and activity").disabled(loadingSnapshot)
                 Button { store.showDiffInspector = false } label: {
                     Image(systemName: "sidebar.right").font(.callout)
                 }
@@ -71,13 +85,23 @@ struct ThreadDiffInspectorView: View {
             .background(Color(red: 0.12, green: 0.13, blue: 0.16))
             Divider().overlay(Color.white.opacity(0.08))
 
-            if store.inspectorTab == .diff {
+            switch store.inspectorTab {
+            case .plan:
+                ThreadPlanInspectorView(store: store, root: root, workingDirectory: planDirectory)
+                    .id("plan-\(root.id)")
+            case .diff:
                 diffBody
-            } else {
+            case .runtime:
                 runtimeBody
             }
         }
         .background(Color(red: 0.09, green: 0.10, blue: 0.13))
+        .onChange(of: root.id) { _, _ in
+            showUntracked = false
+        }
+        .onChange(of: showUntracked) { _, _ in
+            syncDisplayedSelection()
+        }
         .task(id: diffScopeKey) {
             guard diffScopeKey != lastScannedScopeKey else { return }
             await refreshDiff(force: false)
@@ -100,16 +124,43 @@ struct ThreadDiffInspectorView: View {
         }
     }
 
+    private func diffScopeBadge(_ snap: WorkspaceDiffSnapshot) -> String {
+        if let pr = root.worktree?.prNumber {
+            let base = snap.baseBranch.isEmpty ? "main" : snap.baseBranch
+            return "PR #\(pr) · \(snap.branch) → \(base)"
+        }
+        if snap.mode == .prBranch {
+            let base = snap.baseBranch.isEmpty ? "main" : snap.baseBranch
+            return "\(snap.branch) → \(base)"
+        }
+        let branchName = snap.branch.isEmpty ? "HEAD" : snap.branch
+        return "git diff · \(branchName)"
+    }
+
     @ViewBuilder
     private var diffBody: some View {
         if let scope = workingScope {
             VStack(spacing: 0) {
                 HStack(spacing: 8) {
                     if let snap = snapshot, snap.isGitRepository {
-                        Text("Files: \(snap.files.count)")
-                            .font(InterfaceTypography.secondary.weight(.semibold))
-                        Text("+\(snap.totalAdditions)").font(InterfaceTypography.metadata.monospaced()).foregroundStyle(.green)
-                        Text("-\(snap.totalDeletions)").font(InterfaceTypography.metadata.monospaced()).foregroundStyle(.red)
+                        let shown = displayedFiles
+                        let adds = showUntracked ? snap.totalAdditions : snap.trackedAdditions
+                        let dels = showUntracked ? snap.totalDeletions : snap.trackedDeletions
+                        Text(diffScopeBadge(snap))
+                            .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                            .foregroundStyle(.cyan)
+                            .lineLimit(1)
+                        Text("+\(adds)").font(InterfaceTypography.metadata.monospaced()).foregroundStyle(.green)
+                        Text("-\(dels)").font(InterfaceTypography.metadata.monospaced()).foregroundStyle(.red)
+                        if !snap.untrackedFiles.isEmpty {
+                            Button(showUntracked ? "Hide untracked" : "+\(snap.untrackedFiles.count) untracked") {
+                                showUntracked.toggle()
+                            }
+                            .buttonStyle(.borderless)
+                            .font(.system(size: 10.5, weight: .medium))
+                            .foregroundStyle(showUntracked ? .orange : .secondary)
+                        }
+                        let _ = shown
                     } else {
                         Text("This folder is not a Git repository").font(InterfaceTypography.secondary).foregroundStyle(.secondary)
                     }
@@ -168,11 +219,12 @@ struct ThreadDiffInspectorView: View {
 
                 if loadingSnapshot && snapshot == nil {
                     ProgressView("Scanning changes…").frame(maxWidth: .infinity, maxHeight: .infinity)
-                } else if let snap = snapshot, !snap.files.isEmpty {
+                } else if !displayedFiles.isEmpty {
+                    let files = displayedFiles
                     VSplitView {
                         ScrollView {
                             LazyVStack(spacing: 2) {
-                                ForEach(snap.files) { file in
+                                ForEach(files) { file in
                                     let active = selectedFileID == file.id
                                     Button {
                                         selectedFileID = file.id
@@ -206,7 +258,7 @@ struct ThreadDiffInspectorView: View {
                         }
                         .frame(minHeight: 110, idealHeight: 165, maxHeight: 260)
 
-                        if let file = snap.files.first(where: { $0.id == selectedFileID }) ?? snap.files.first {
+                        if let file = files.first(where: { $0.id == selectedFileID }) ?? files.first {
                             DiffFileDetailView(directory: scope.dir, file: file, lines: diffLines, loading: loadingDiff)
                                 .frame(minHeight: 180)
                         }
@@ -215,18 +267,32 @@ struct ThreadDiffInspectorView: View {
                     VStack(spacing: 8) {
                         Image(systemName: "checkmark.seal")
                             .font(.system(size: 28)).foregroundStyle(.secondary)
-                        Text("No uncommitted or branch changes in this workspace")
+                        Text(snapshot?.mode == .prBranch ? "No PR or branch changes yet" : "Clean working tree (no git diff)")
                             .font(InterfaceTypography.secondary).foregroundStyle(.secondary)
-                        Text("As agents edit code, changed files and line-by-line diffs appear here.")
-                            .font(InterfaceTypography.metadata).foregroundStyle(.secondary.opacity(0.8))
-                            .multilineTextAlignment(.center).padding(.horizontal, 20)
+                        if let untrackedCount = snapshot?.untrackedFiles.count, untrackedCount > 0, !showUntracked {
+                            Button("Show \(untrackedCount) untracked files") {
+                                showUntracked = true
+                            }
+                            .buttonStyle(.bordered).controlSize(.small)
+                        } else {
+                            Text("Tracked edits and PR diffs appear here as code changes.")
+                                .font(InterfaceTypography.metadata).foregroundStyle(.secondary.opacity(0.8))
+                                .multilineTextAlignment(.center).padding(.horizontal, 20)
+                        }
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             }
         } else {
-            Text("This workspace has no local folder or Git repository.").font(InterfaceTypography.secondary).foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            VStack(spacing: 8) {
+                Image(systemName: "arrow.triangle.branch")
+                    .font(.system(size: 26)).foregroundStyle(.secondary)
+                Text(store.activeWorkspace?.usesWorktrees == true
+                     ? "No branch changes for this thread yet"
+                     : "This workspace has no local folder or Git repository.")
+                    .font(InterfaceTypography.secondary).foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
 
@@ -235,34 +301,37 @@ struct ThreadDiffInspectorView: View {
         if let wsID = store.activeWorkspaceID, !threadSessions.isEmpty {
             let active = threadSessions.first(where: { $0.agent.id == store.inspectorAgentID }) ?? threadSessions[0]
             VStack(spacing: 0) {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 6) {
-                        ForEach(threadSessions, id: \.session.id) { item in
-                            let selected = item.agent.id == active.agent.id
-                            Button {
-                                store.inspectorAgentID = item.agent.id
-                            } label: {
-                                HStack(spacing: 5) {
-                                    Circle()
-                                        .fill(item.session.status == .running ? Color.green : Color.secondary.opacity(0.5))
-                                        .frame(width: 6, height: 6)
-                                    Text(item.agent.displayName).font(InterfaceTypography.metadata.weight(.semibold))
+                if threadSessions.count > 1 {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 6) {
+                            ForEach(threadSessions, id: \.session.id) { item in
+                                let selected = item.agent.id == active.agent.id
+                                Button {
+                                    store.inspectorAgentID = item.agent.id
+                                } label: {
+                                    HStack(spacing: 5) {
+                                        Circle()
+                                            .fill(item.session.status == .running ? Color.green : Color.secondary.opacity(0.5))
+                                            .frame(width: 6, height: 6)
+                                        Text(item.agent.displayName).font(InterfaceTypography.metadata.weight(.semibold))
+                                    }
+                                    .padding(.horizontal, 9).padding(.vertical, 4)
+                                    .background(selected ? Color.blue.opacity(0.32) : Color.white.opacity(0.06), in: Capsule())
                                 }
-                                .padding(.horizontal, 9).padding(.vertical, 4)
-                                .background(selected ? Color.blue.opacity(0.32) : Color.white.opacity(0.06), in: Capsule())
+                                .buttonStyle(.plain)
                             }
-                            .buttonStyle(.plain)
                         }
+                        .padding(.horizontal, 12).padding(.vertical, 8)
                     }
-                    .padding(.horizontal, 12).padding(.vertical, 8)
+                    Divider().overlay(Color.white.opacity(0.08))
                 }
-                Divider().overlay(Color.white.opacity(0.08))
                 AgentSessionLogView(
                     store: store,
                     workspaceID: wsID,
                     agentID: active.agent.id,
                     sessionID: active.session.id,
-                    sessionStatus: active.session.status
+                    sessionStatus: active.session.status,
+                    compact: true
                 )
                 .id("\(active.agent.id)-\(active.session.id)")
                 .padding(10)
@@ -273,6 +342,20 @@ struct ThreadDiffInspectorView: View {
                 Text("No agent activity in this thread yet.").font(InterfaceTypography.secondary).foregroundStyle(.secondary)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+
+    private func syncDisplayedSelection() {
+        guard let scope = workingScope else { return }
+        let files = displayedFiles
+        store.activeThreadChangedFileCount = files.count
+        if selectedFileID == nil || !files.contains(where: { $0.id == selectedFileID }) {
+            selectedFileID = files.first?.id
+        }
+        if let file = files.first(where: { $0.id == selectedFileID }) {
+            Task { await loadFileDiff(file, scope: scope, resolvedDiffRef: snapshot?.resolvedDiffRef) }
+        } else {
+            diffLines = []
         }
     }
 
@@ -291,14 +374,15 @@ struct ThreadDiffInspectorView: View {
             guard !Task.isCancelled else { return }
             snapshot = snap
             lastScannedScopeKey = key
-            store.activeThreadChangedFileCount = snap.files.count
-            redFlags = snap.files.isEmpty ? [] : await DeliveryGateEngine.scanDiffRedFlags(
-                directory: scope.dir, files: snap.files, baseBranch: scope.baseBranch, resolvedDiffRef: snap.resolvedDiffRef
+            let files = showUntracked ? snap.files : snap.trackedFiles
+            store.activeThreadChangedFileCount = files.count
+            redFlags = files.isEmpty ? [] : await DeliveryGateEngine.scanDiffRedFlags(
+                directory: scope.dir, files: files, baseBranch: scope.baseBranch, resolvedDiffRef: snap.resolvedDiffRef
             )
-            if selectedFileID == nil || !snap.files.contains(where: { $0.id == selectedFileID }) {
-                selectedFileID = snap.files.first?.id
+            if selectedFileID == nil || !files.contains(where: { $0.id == selectedFileID }) {
+                selectedFileID = files.first?.id
             }
-            if let file = snap.files.first(where: { $0.id == selectedFileID }) {
+            if let file = files.first(where: { $0.id == selectedFileID }) {
                 await loadFileDiff(file, scope: scope, resolvedDiffRef: snap.resolvedDiffRef)
             } else {
                 diffLines = []

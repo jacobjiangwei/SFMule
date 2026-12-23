@@ -2,12 +2,27 @@ import AppKit
 import SwiftUI
 
 struct AgentExtensionsPicker: View {
+    private enum AddExtensionSource: String, CaseIterable, Identifiable {
+        case catalog, github, custom
+
+        var id: String { rawValue }
+        var title: LocalizedStringKey {
+            switch self {
+            case .catalog: "Plugin Catalog"
+            case .github: "GitHub Repo"
+            case .custom: "Local / URL"
+            }
+        }
+    }
+
     let store: AppStore
     let agentID: String?
     @Binding var selectedPlugins: Set<String>
     @Binding var skillSource: String
     var repositorySkills: Binding<[GitHubSkill]>? = nil
+    var onCountsChanged: ((Int, Int) -> Void)? = nil
 
+    @State private var addSource: AddExtensionSource = .catalog
     @State private var catalog: [MarketplacePlugin] = []
     @State private var installed: [InstalledExtension] = []
     @State private var skills: [InstalledExtension] = []
@@ -26,91 +41,173 @@ struct AgentExtensionsPicker: View {
     private var workspaceID: String? { store.activeWorkspaceID }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Skills and plugins for this agent").font(.callout.bold())
-            Text("Built-in role skills go in this agent’s own folder. External extensions may contain instructions, tools, or executable hooks. Verify the source before installing.")
-                .font(InterfaceTypography.secondary).foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 14) {
             if agentID != nil {
-                ForEach(skills) { skill in
-                    HStack {
-                        Text(skill.name).font(.caption.monospaced())
-                        Spacer()
-                        if !RolePresets.coreSkills.contains(skill.name),
-                           !RolePresets.all.contains(where: { "role-\($0.id)" == skill.name }) {
-                            Button("Delete") { removingSkill = skill }.disabled(busy)
-                        }
-                    }
-                }
-                ForEach(installed) { plugin in
-                    HStack {
-                        Text(plugin.name).font(.caption.monospaced())
-                        Spacer()
-                        Button("Uninstall") { removingPlugin = plugin }.disabled(busy)
-                    }
-                }
-            }
-            HStack {
-                TextField("Search official awesome-copilot plugins", text: $query)
-                    .textFieldStyle(.roundedBorder)
-                Button("Search") { Task { await search() } }.disabled(searching)
-            }
-            if let searchError { Text(searchError).font(.caption).foregroundStyle(.secondary) }
-            if !catalog.isEmpty {
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 5) {
-                        ForEach(catalog.prefix(30)) { plugin in
-                            HStack {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(plugin.name).font(InterfaceTypography.secondary.bold())
-                                    Text(plugin.description).font(InterfaceTypography.metadata).foregroundStyle(.secondary).lineLimit(2)
-                                }
-                                Spacer()
-                                if agentID == nil {
-                                    Toggle("Select", isOn: Binding(
-                                        get: { selectedPlugins.contains(plugin.id) },
-                                        set: { on in if on { selectedPlugins.insert(plugin.id) } else { selectedPlugins.remove(plugin.id) } }
-                                    )).labelsHidden()
-                                } else {
-                                    Button(installed.contains(where: { $0.name == plugin.id }) ? "Installed" : "Install") {
-                                        pendingPlugin = plugin
+                AgentConfigCard(
+                    icon: "sparkles",
+                    title: "Installed Skills",
+                    subtitle: "Role and custom skills stored in this agent’s private skills/ folder."
+                ) {
+                    Text("\(skills.count)")
+                        .font(.caption.monospaced().weight(.semibold))
+                        .padding(.horizontal, 7).padding(.vertical, 2)
+                        .background(Color.white.opacity(0.08), in: Capsule())
+                } content: {
+                    if skills.isEmpty {
+                        Text("No skills installed yet.")
+                            .font(InterfaceTypography.secondary).foregroundStyle(.secondary)
+                    } else {
+                        VStack(spacing: 6) {
+                            ForEach(skills) { skill in
+                                let isBuiltin = RolePresets.coreSkills.contains(skill.name)
+                                    || RolePresets.all.contains(where: { "role-\($0.id)" == skill.name })
+                                HStack {
+                                    Text(skill.name).font(InterfaceTypography.secondary.monospaced())
+                                    if isBuiltin {
+                                        Text("Built-in")
+                                            .font(.caption2)
+                                            .padding(.horizontal, 6).padding(.vertical, 1)
+                                            .background(Color.cyan.opacity(0.18), in: Capsule())
+                                            .foregroundStyle(.cyan)
                                     }
-                                    .disabled(busy || installed.contains(where: { $0.name == plugin.id }))
+                                    Spacer()
+                                    if !isBuiltin {
+                                        Button("Delete", role: .destructive) { removingSkill = skill }
+                                            .buttonStyle(.bordered).controlSize(.mini).disabled(busy)
+                                    }
                                 }
-                            }.padding(5)
+                                .padding(.horizontal, 10).padding(.vertical, 6)
+                                .background(Color.white.opacity(0.035), in: RoundedRectangle(cornerRadius: 7))
+                            }
                         }
                     }
-                }.frame(maxHeight: 160)
-            }
-            HStack {
-                Text("Import skill").font(.caption.weight(.semibold))
-                Spacer()
-                Button("From GitHub repository…") { showGitHubSkills = true }.disabled(busy)
-            }
-            if let repositorySkills, !repositorySkills.wrappedValue.isEmpty {
-                HStack {
-                    Text("Selected: \(repositorySkills.wrappedValue.map(\.name).joined(separator: ", "))")
-                        .font(.caption).lineLimit(2)
-                    Spacer()
-                    Button("Clear selection") { repositorySkills.wrappedValue = [] }
+                }
+
+                AgentConfigCard(
+                    icon: "puzzlepiece.extension",
+                    title: "Installed Plugins",
+                    subtitle: "Plugins enabled only for this agent."
+                ) {
+                    Text("\(installed.count)")
+                        .font(.caption.monospaced().weight(.semibold))
+                        .padding(.horizontal, 7).padding(.vertical, 2)
+                        .background(Color.white.opacity(0.08), in: Capsule())
+                } content: {
+                    if installed.isEmpty {
+                        Text("No external plugins installed yet.")
+                            .font(InterfaceTypography.secondary).foregroundStyle(.secondary)
+                    } else {
+                        VStack(spacing: 6) {
+                            ForEach(installed) { plugin in
+                                HStack {
+                                    Text(plugin.name).font(InterfaceTypography.secondary.monospaced())
+                                    Spacer()
+                                    Button("Uninstall", role: .destructive) { removingPlugin = plugin }
+                                        .buttonStyle(.bordered).controlSize(.mini).disabled(busy)
+                                }
+                                .padding(.horizontal, 10).padding(.vertical, 6)
+                                .background(Color.white.opacity(0.035), in: RoundedRectangle(cornerRadius: 7))
+                            }
+                        }
+                    }
                 }
             }
-            HStack {
-                TextField("HTTPS URL for SKILL.md or a local skill file or folder", text: $skillSource)
-                    .textFieldStyle(.roundedBorder)
-                Button("Choose local file…") {
-                    let panel = NSOpenPanel()
-                    panel.canChooseFiles = true
-                    panel.canChooseDirectories = true
-                    if panel.runModal() == .OK { skillSource = panel.url?.path ?? "" }
-                }
-                if agentID != nil {
-                    Button("Import skill") { confirmSkill = true }
-                        .disabled(busy || skillSource.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+
+            AgentConfigCard(
+                icon: "plus.circle",
+                title: "Add Skills & Plugins",
+                subtitle: "External extensions may contain instructions, tools, or hooks. Verify sources before installing."
+            ) {
+                VStack(alignment: .leading, spacing: 10) {
+                    Picker("Extension source", selection: $addSource) {
+                        ForEach(AddExtensionSource.allCases) { src in
+                            Text(src.title).tag(src)
+                        }
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.segmented)
+
+                    switch addSource {
+                    case .catalog:
+                        HStack {
+                            TextField("Search official awesome-copilot plugins", text: $query)
+                                .textFieldStyle(.roundedBorder)
+                            Button("Search") { Task { await search() } }
+                                .buttonStyle(.bordered).controlSize(.small).disabled(searching)
+                        }
+                        if let searchError { Text(searchError).font(.caption).foregroundStyle(.secondary) }
+                        if !catalog.isEmpty {
+                            ScrollView {
+                                LazyVStack(alignment: .leading, spacing: 6) {
+                                    ForEach(catalog.prefix(30)) { plugin in
+                                        HStack(spacing: 8) {
+                                            VStack(alignment: .leading, spacing: 2) {
+                                                Text(plugin.name).font(InterfaceTypography.secondary.bold())
+                                                Text(plugin.description).font(InterfaceTypography.metadata).foregroundStyle(.secondary).lineLimit(2)
+                                            }
+                                            Spacer()
+                                            if agentID == nil {
+                                                Toggle("Select", isOn: Binding(
+                                                    get: { selectedPlugins.contains(plugin.id) },
+                                                    set: { on in if on { selectedPlugins.insert(plugin.id) } else { selectedPlugins.remove(plugin.id) } }
+                                                )).labelsHidden()
+                                            } else {
+                                                let alreadyInstalled = installed.contains(where: { $0.name == plugin.id })
+                                                Button(alreadyInstalled ? "Installed" : "Install") {
+                                                    pendingPlugin = plugin
+                                                }
+                                                .buttonStyle(.bordered).controlSize(.small)
+                                                .disabled(busy || alreadyInstalled)
+                                            }
+                                        }
+                                        .padding(8)
+                                        .background(Color.white.opacity(0.03), in: RoundedRectangle(cornerRadius: 7))
+                                    }
+                                }
+                            }
+                            .frame(maxHeight: 190)
+                        }
+                    case .github:
+                        HStack {
+                            Text("Browse and install skills directly from a GitHub repository.")
+                                .font(InterfaceTypography.secondary).foregroundStyle(.secondary)
+                            Spacer()
+                            Button("From GitHub repository…") { showGitHubSkills = true }
+                                .buttonStyle(.borderedProminent).controlSize(.small).disabled(busy)
+                        }
+                        if let repositorySkills, !repositorySkills.wrappedValue.isEmpty {
+                            HStack {
+                                Text("Selected: \(repositorySkills.wrappedValue.map(\.name).joined(separator: ", "))")
+                                    .font(.caption).lineLimit(2)
+                                Spacer()
+                                Button("Clear selection") { repositorySkills.wrappedValue = [] }
+                                    .buttonStyle(.borderless).controlSize(.small)
+                            }
+                        }
+                    case .custom:
+                        HStack {
+                            TextField("HTTPS URL for SKILL.md or a local skill file or folder", text: $skillSource)
+                                .textFieldStyle(.roundedBorder)
+                            Button("Choose local file…") {
+                                let panel = NSOpenPanel()
+                                panel.canChooseFiles = true
+                                panel.canChooseDirectories = true
+                                if panel.runModal() == .OK { skillSource = panel.url?.path ?? "" }
+                            }
+                            .buttonStyle(.bordered).controlSize(.small)
+                            if agentID != nil {
+                                Button("Import skill") { confirmSkill = true }
+                                    .buttonStyle(.borderedProminent).controlSize(.small)
+                                    .disabled(busy || skillSource.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                            }
+                        }
+                    }
+
+                    if !errorMessage.isEmpty { Text(errorMessage).font(.caption).foregroundStyle(.red) }
                 }
             }
-            if !errorMessage.isEmpty { Text(errorMessage).font(.caption).foregroundStyle(.red) }
         }
-        .task { refresh(); await search() }
+        .task(id: agentID ?? "new") { refresh(); await search() }
         .sheet(isPresented: $showGitHubSkills) {
             let targetWorkspaceID = workspaceID
             GitHubSkillPicker(installNow: agentID != nil) { skills in
@@ -180,6 +277,7 @@ struct AgentExtensionsPicker: View {
         }
         installed = manager.installedPlugins(workspaceID: workspaceID, agentID: agentID)
         skills = manager.installedSkills(workspaceID: workspaceID, agentID: agentID)
+        onCountsChanged?(skills.count, installed.count)
     }
 
     private func uninstall(_ plugin: InstalledExtension) async {

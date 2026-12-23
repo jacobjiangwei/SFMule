@@ -12,7 +12,7 @@ actor AgentSupervisor {
     private let cliSessionsDirectory: URL
     private let maxAgentStreak: Int
     private var serverPort: UInt16 = 4175
-    private var permissionMode: PermissionMode = .confirm
+    private var permissionMode: PermissionMode = .defaultMode
     private var states: [String: AgentLiveState] = [:]
     private var activeThreadCounts: [String: Int] = [:]
     private var busyLanes: [String: String] = [:]
@@ -23,8 +23,10 @@ actor AgentSupervisor {
     private var breakerNotifiedThreads: Set<Int64> = []
     private var stopGenerations: [String: Int] = [:]
     private var turnIDsByLane: [String: String] = [:]
+    private var autoRouteByLane: [String: IntentRouteDecision] = [:]
     private var stateHandler: (@Sendable (String, AgentLiveState) -> Void)?
     private var permissionHandler: (@Sendable (String, AgentPermissionRequest) async -> String?)?
+    private var autoRouteHandler: (@Sendable (Int64, IntentRouteDecision) -> Void)?
 
     init(
         db: ChatDatabase, paths: WorkspacePaths, logStore: AgentLogFileStore, appLog: AppLogStore,
@@ -54,6 +56,7 @@ actor AgentSupervisor {
     func setPermissionMode(_ mode: PermissionMode) { self.permissionMode = mode }
     func setStateHandler(_ cb: @escaping @Sendable (String, AgentLiveState) -> Void) { self.stateHandler = cb }
     func setPermissionHandler(_ cb: @escaping @Sendable (String, AgentPermissionRequest) async -> String?) { permissionHandler = cb }
+    func setAutoRouteHandler(_ cb: @escaping @Sendable (Int64, IntentRouteDecision) -> Void) { autoRouteHandler = cb }
 
     func deleteWorkspace(id: String) async throws {
         guard !busyLanes.values.contains(id), !waitingLanes.values.contains(where: { $0.workspaceID == id }) else {
@@ -83,9 +86,15 @@ actor AgentSupervisor {
         let author = members.first(where: { $0.id == message.authorID })
         let rootID = message.threadID ?? message.id
         let enabledAgents = Dictionary(uniqueKeysWithValues: configs.filter(\.enabled).map { ($0.memberID, $0) })
-        let targetIDs = await resolveTargets(message: message, author: author, rootID: rootID,
-                                             enabledIDs: Set(enabledAgents.keys), members: members)
-            .filter { $0 != message.authorID }
+        let resolved = await resolveTargets(message: message, author: author, rootID: rootID,
+                                            enabledIDs: Set(enabledAgents.keys), members: members, configs: configs)
+        let targetIDs = resolved.targetIDs.filter { $0 != message.authorID }
+        if let autoDecision = resolved.autoDecision, targetIDs.contains(autoDecision.targetID) {
+            autoRouteByLane["\(autoDecision.targetID):\(rootID)"] = autoDecision
+            await appLog.log("info", scope: "agent.router",
+                             "自动意图路由：Thread #\(rootID) 未 @ 成员，识别意图「\(autoDecision.reason)」→ 派发 @\(autoDecision.targetUsername)")
+            autoRouteHandler?(rootID, autoDecision)
+        }
         if author?.kind == .human {
             resetThreadStreak(rootID)
         } else {
@@ -113,30 +122,38 @@ actor AgentSupervisor {
     }
 
     private func resolveTargets(message: ChatMessage, author: Member?, rootID: Int64,
-                                enabledIDs: Set<String>, members: [Member]) async -> [String] {
+                                enabledIDs: Set<String>, members: [Member],
+                                configs: [AgentConfig]) async -> (targetIDs: [String], autoDecision: IntentRouteDecision?) {
         let explicit = message.mentions.filter { enabledIDs.contains($0) && $0 != message.authorID }
-        if !explicit.isEmpty { return explicit }
-        // D-047: human unmentioned follow-up in a Thread wakes only the single Thread lead.
-        guard author?.kind == .human, message.threadID != nil,
-              let page = try? await db.listMessages(channelID: message.channelID, threadID: rootID, limit: 40) else { return [] }
-        let history = Array(page.messages.reversed())
-        let latestSpeaker = history.first(where: { enabledIDs.contains($0.authorID) })
-        if let latestSpeaker, latestSpeaker.mentions.contains(ChatDatabase.localHumanID) {
-            return [latestSpeaker.authorID]
+        if !explicit.isEmpty { return (explicit, nil) }
+        guard author?.kind == .human else { return ([], nil) }
+        // D-047: human unmentioned follow-up in a Thread wakes the existing Thread lead first.
+        if message.threadID != nil,
+           let page = try? await db.listMessages(channelID: message.channelID, threadID: rootID, limit: 40) {
+            let history = Array(page.messages.reversed())
+            let latestSpeaker = history.first(where: { enabledIDs.contains($0.authorID) })
+            if let latestSpeaker, latestSpeaker.mentions.contains(ChatDatabase.localHumanID) {
+                return ([latestSpeaker.authorID], nil)
+            }
+            let coordinators = Set(members.filter { member in
+                let role = member.role.lowercased()
+                return role.contains("architect") || role.contains("pm") || role.contains("product")
+                    || role.contains("架构") || role.contains("产品")
+            }.map(\.id))
+            if let coordinator = history.first(where: { coordinators.contains($0.authorID) && enabledIDs.contains($0.authorID) }) {
+                return ([coordinator.authorID], nil)
+            }
+            if let latestSpeaker { return ([latestSpeaker.authorID], nil) }
+            if let mention = history.lazy.flatMap(\.mentions).first(where: { enabledIDs.contains($0) }) {
+                return ([mention], nil)
+            }
         }
-        let coordinators = Set(members.filter { member in
-            let role = member.role.lowercased()
-            return role.contains("architect") || role.contains("pm") || role.contains("product")
-                || role.contains("架构") || role.contains("产品")
-        }.map(\.id))
-        if let coordinator = history.first(where: { coordinators.contains($0.authorID) && enabledIDs.contains($0.authorID) }) {
-            return [coordinator.authorID]
+        // New thread (or follow-up before any agent joined) without @mention: auto-route by intent.
+        let enabledMembers = members.filter { $0.kind == .agent && enabledIDs.contains($0.id) }
+        if let decision = ThreadIntentRouter.route(messageBody: message.body, enabledAgents: enabledMembers, configs: configs) {
+            return ([decision.targetID], decision)
         }
-        if let latestSpeaker { return [latestSpeaker.authorID] }
-        if let mention = history.lazy.flatMap(\.mentions).first(where: { enabledIDs.contains($0) }) {
-            return [mention]
-        }
-        return []
+        return ([], nil)
     }
 
     private func enqueue(agent: Member, config: AgentConfig, workspaceID: String, rootID: Int64, message: ChatMessage) {
@@ -195,11 +212,15 @@ actor AgentSupervisor {
         guard stopGenerations[agent.id, default: 0] == generation else { return }
         let turnID = UUID().uuidString
         let laneKey = "\(agent.id):\(rootID)"
+        let autoRoute = autoRouteByLane.removeValue(forKey: laneKey)
         turnIDsByLane[laneKey] = turnID
         defer { turnIDsByLane.removeValue(forKey: laneKey) }
         var sessionID: String?
         var usageTask: Task<Void, Never>?
-        updateState(agent.id, status: .working, activity: String(localized: "Working on thread #\(String(rootID))…"), error: nil)
+        let initialActivity = autoRoute.map {
+            String(localized: "Auto-routed (\($0.reason)) · Thread #\(String(rootID))…")
+        } ?? String(localized: "Working on thread #\(String(rootID))…")
+        updateState(agent.id, status: .working, activity: initialActivity, error: nil)
         do {
             let workspaces = try await db.listWorkspaces()
             guard let ws = workspaces.first(where: { $0.id == workspaceID }) else {
@@ -244,7 +265,8 @@ actor AgentSupervisor {
             try paths.ensureAgentHome(workspaceID, member: agent, instruction: config.systemInstruction,
                                       presetID: config.presetID, stackSkills: stack.recommendedSkills)
             let built = try await buildPrompt(ws: ws, agent: agent, config: config, session: session,
-                                              root: rootMsg, triggers: triggers, worktree: worktree, stack: stack)
+                                              root: rootMsg, triggers: triggers, worktree: worktree,
+                                              stack: stack, autoRoute: autoRoute)
             guard stopGenerations[agent.id, default: 0] == generation else { throw CancellationError() }
             let mcpURL = "http://127.0.0.1:\(serverPort)/mcp?agentId=\(agent.id)&workspaceId=\(workspaceID)&threadId=\(rootID)"
             let customProviderConfig = try await db.resolveCustomProvider(for: config)
@@ -362,7 +384,7 @@ actor AgentSupervisor {
     private func buildPrompt(
         ws: Workspace, agent: Member, config: AgentConfig, session: AgentSession,
         root: ChatMessage, triggers: [ChatMessage], worktree: ThreadWorktree?,
-        stack: WorkspaceStackProfile
+        stack: WorkspaceStackProfile, autoRoute: IntentRouteDecision? = nil
     ) async throws -> (prompt: String, maxSeenMessageID: Int64) {
         let latest = triggers.last ?? root
         let members = try await db.listMembers(workspaceID: ws.id)
@@ -372,10 +394,13 @@ actor AgentSupervisor {
             return "[\(who) #\(message.id)]: \(message.body)"
         }
         let triggerIDs = Set(triggers.map(\.id))
+        let routeNote = autoRoute.map {
+            "\n（自动意图路由：主人本帖未显式 @ 成员，系统根据意图「\($0.reason)」自动派发给你作为首棒负责人；请直接推进，若需其他角色协作可用裸 @username 交棒。）"
+        } ?? ""
         let triggerBlock: String = if triggers.count == 1 {
-            "最新触发消息（#\(latest.id)）：\n\(format(latest))"
+            "最新触发消息（#\(latest.id)）：\n\(format(latest))\(routeNote)"
         } else {
-            "最新积压触发消息（共 \(triggers.count) 条，已合并为本回合一次处理）：\n" + triggers.map(format).joined(separator: "\n")
+            "最新积压触发消息（共 \(triggers.count) 条，已合并为本回合一次处理）：\n" + triggers.map(format).joined(separator: "\n") + routeNote
         }
         let wtLine: String = if let wt = worktree {
             "当前 Thread 专属 Worktree：\(wt.worktreePath)（分支 \(wt.branch)）"
@@ -386,6 +411,16 @@ actor AgentSupervisor {
         }
         let projection = try? await db.syncThreadDocument(workspaceID: ws.id, channelID: latest.channelID, threadID: root.id)
         let docPath = projection?.url.path ?? paths.threadMarkdownURL(ws.id, threadID: root.id).path
+        let threadMeta = try? await db.getThreadMeta(threadID: root.id)
+        let parentContextLine: String
+        if let parentID = threadMeta?.parentThreadID {
+            let parentDoc = paths.threadMarkdownURL(ws.id, threadID: parentID).path
+            let parentPlan = paths.threadPlanURL(ws.id, threadID: parentID).path
+            let planPart = FileManager.default.fileExists(atPath: parentPlan) ? "；父级 Plan 文件：\(parentPlan)" : ""
+            parentContextLine = "\n当前为父级 Thread #\(parentID) 拆出的 SubThread（独立会话）。父级原文（只读，按需 view）：\(parentDoc)\(planPart)。完成交付后请调用 `thread_mark_complete(completed: true)` 勾选完成。"
+        } else {
+            parentContextLine = ""
+        }
         var maxSeenID = max(root.id, triggers.map(\.id).max() ?? root.id)
 
         if session.runtimeSessionID != nil {
@@ -421,11 +456,11 @@ actor AgentSupervisor {
         你是 SFMule 工作区「\(ws.name)」中的 @\(agent.username)（\(agent.displayName) · \(agent.role)）。
         角色指令：\(config.systemInstruction)
         预设与个人技能：\(paths.agentHomeDir(ws.id, agentID: agent.id).appendingPathComponent("skills").path)。首轮先阅读 role-\(config.presetID)/SKILL.md（若有），再按任务选择其余技能；不把技能名当作已执行结果。
-        \(wtLine)\(stackNote)
+        \(wtLine)\(stackNote)\(parentContextLine)
 
         共享上下文协议（Email + Chat 线程模型）：
         - **共享原文（Single Source of Truth）**：本 Thread 完整历史已实时投影到只读文件 `\(docPath)`（顶部含每条消息的精确 `[Lstart-Lend]` 行号目录）。全员共享同一原文：需查前因后果、历史表格或 Spec 时直接用文件 `view` 工具读对应行号区间，绝不口头复述队友长文，最大化节省 Context。
-        - **写入与硬门禁**：直接输出正文即自动回复本 Thread #\(root.id)；需附截图/跨 Thread 同步/新开独立话题/查 Diff/跑构建时调用 MCP `sfmule` 工具。
+        - **写入与计划拆解**：直接输出正文即自动回复本 Thread #\(root.id)；需要输出任务拆解方案时可调用 `thread_save_plan` 将方案呈现到右侧 Plan 面板并创建 SubThread；在 Thread 内调 `chat_create_thread` 默认创建归属于本 Thread 的 SubThread；子任务验收通过后调用 `thread_mark_complete` 标记完成；需附截图/查 Diff/跑构建时调用 MCP `sfmule` 工具。
         - **精准唤醒**：仅在需要队友此刻立刻接棒行动时写不带反引号的裸 @username（只点当前步骤 1–2 人，派开发时勿提前点裸 @qa）；引用队友、预告后续阶段或转述主人历史决定时，写「主人」或反引号（如 `@qa`、`@you`），绝不写裸 `@you` 刷屏。
         - **减少打扰与完整交付**：队内可定的 MVP 默认项直接推进，仅真需主人拍板/凭据/里程碑验收时汇总 ≤3 个带推荐默认项的问题写裸 @you；交付给主人体验必附绝对路径与可直接运行的命令或 URL；禁用防御性法务免责套话，无需行动仅输出 [NO_REPLY]（禁纯收到/待命空帖）。
 

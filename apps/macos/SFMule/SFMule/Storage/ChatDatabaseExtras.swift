@@ -99,9 +99,13 @@ extension ChatDatabase {
                       AND x.authorID != ? AND x.mentions LIKE ?) AS hasAnyMention,
                EXISTS(SELECT 1 FROM messages x WHERE x.channelID = m.channelID AND (x.id = m.id OR x.threadID = m.id)
                       AND x.authorID != ? AND x.mentions LIKE ?
-                      AND NOT EXISTS(SELECT 1 FROM mention_reads mr WHERE mr.memberID = ? AND mr.messageID = x.id)) AS hasUnreadMention
+                      AND NOT EXISTS(SELECT 1 FROM mention_reads mr WHERE mr.memberID = ? AND mr.messageID = x.id)) AS hasUnreadMention,
+               tm.parentThreadID,
+               COALESCE(tm.status, 'open'),
+               tm.planFilePath
         FROM messages m
         JOIN channels c ON c.id = m.channelID
+        LEFT JOIN thread_meta tm ON tm.threadID = m.id
         WHERE c.workspaceID = ? AND m.threadID IS NULL
         ORDER BY latestID DESC
         LIMIT ?
@@ -113,11 +117,12 @@ extension ChatDatabase {
         SQLValue.bindText(stmt, 7, memberID); SQLValue.bindText(stmt, 8, workspaceID)
         SQLValue.bindInt64(stmt, 9, Int64(cap + 1))
 
-        var rows: [(rootID: Int64, latestID: Int64, latestNonSelfID: Int64, lastReadID: Int64?, hasAnyMention: Bool, hasUnreadMention: Bool)] = []
+        var rows: [(rootID: Int64, latestID: Int64, latestNonSelfID: Int64, lastReadID: Int64?, hasAnyMention: Bool, hasUnreadMention: Bool, parentThreadID: Int64?, isCompleted: Bool, planFilePath: String?)] = []
         while sqlite3_step(stmt) == SQLITE_ROW {
             rows.append((
                 SQLValue.int64(stmt, 0), SQLValue.int64(stmt, 1), SQLValue.int64(stmt, 2),
-                SQLValue.optInt64(stmt, 3), SQLValue.int64(stmt, 4) != 0, SQLValue.int64(stmt, 5) != 0
+                SQLValue.optInt64(stmt, 3), SQLValue.int64(stmt, 4) != 0, SQLValue.int64(stmt, 5) != 0,
+                SQLValue.optInt64(stmt, 6), SQLValue.text(stmt, 7) == "completed", SQLValue.optText(stmt, 8)
             ))
         }
         let hasMore = rows.count > cap
@@ -138,7 +143,8 @@ extension ChatDatabase {
                 root: root, latestMessageID: row.latestID, latestActivityAt: latest.createdAt,
                 latestAuthorID: latest.authorID, latestSnippet: String(snippet.prefix(120)),
                 participantIDs: participants, hasUnread: unread,
-                hasUnreadMention: row.hasUnreadMention, hasAnyMention: row.hasAnyMention
+                hasUnreadMention: row.hasUnreadMention, hasAnyMention: row.hasAnyMention,
+                parentThreadID: row.parentThreadID, isCompleted: row.isCompleted, planFilePath: row.planFilePath
             ))
         }
         return ThreadInboxPage(threads: items, hasMore: hasMore)

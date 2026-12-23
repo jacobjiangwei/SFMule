@@ -29,6 +29,9 @@ nonisolated struct WorkspacePaths: Sendable {
     func threadMarkdownURL(_ workspaceID: String, threadID: Int64) -> URL {
         threadsDir(workspaceID).appendingPathComponent("T-\(threadID).md")
     }
+    func threadPlanURL(_ workspaceID: String, threadID: Int64) -> URL {
+        threadsDir(workspaceID).appendingPathComponent("T-\(threadID)-plan.md")
+    }
     func agentHomeDir(_ workspaceID: String, agentID: String) -> URL {
         workspaceRoot(workspaceID).appendingPathComponent("agents", isDirectory: true).appendingPathComponent(agentID, isDirectory: true)
     }

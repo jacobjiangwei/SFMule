@@ -108,6 +108,16 @@ actor ChatDatabase {
           branch TEXT NOT NULL, baseBranch TEXT NOT NULL, worktreePath TEXT NOT NULL,
           status TEXT NOT NULL, error TEXT, prNumber INTEGER, prURL TEXT, prState TEXT, updatedAt TEXT NOT NULL
         );
+        CREATE TABLE IF NOT EXISTS thread_meta (
+          threadID INTEGER PRIMARY KEY REFERENCES messages(id) ON DELETE CASCADE,
+          workspaceID TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+          parentThreadID INTEGER REFERENCES messages(id) ON DELETE CASCADE,
+          status TEXT NOT NULL DEFAULT 'open',
+          planFilePath TEXT,
+          completedAt TEXT,
+          updatedAt TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_thread_meta_parent ON thread_meta(workspaceID, parentThreadID);
         CREATE TABLE IF NOT EXISTS agent_usage (
           id INTEGER PRIMARY KEY AUTOINCREMENT,
           agentID TEXT NOT NULL REFERENCES members(id) ON DELETE CASCADE,

@@ -72,10 +72,9 @@ nonisolated struct CopilotTimelineState: Sendable {
                 finalizeTurn(at: last)
             }
             let body = rec.eventType == "turn.started" ? (rec.detail ?? rec.summary) : nil
-            let title = rec.threadID.map { String(localized: "Thread #\($0) · New turn") } ?? String(localized: "New turn")
             turns.append(CopilotTurnSection(
                 id: "turn-\(rec.id)", threadID: rec.threadID,
-                promptTitle: title, promptBody: body,
+                promptTitle: nil, promptBody: body,
                 startedAt: rec.timestamp, endedAt: rec.timestamp,
                 items: [], stepCount: 0, totalTokens: 0, totalCredits: 0, running: true, sourceTurnID: rec.turnID
             ))
@@ -85,7 +84,7 @@ nonisolated struct CopilotTimelineState: Sendable {
         if turns.isEmpty {
             turns.append(CopilotTurnSection(
                 id: "turn-\(rec.id)", threadID: rec.threadID,
-                promptTitle: rec.threadID.map { String(localized: "Thread #\($0)") }, promptBody: nil,
+                promptTitle: nil, promptBody: nil,
                 startedAt: rec.timestamp, endedAt: rec.timestamp,
                 items: [], stepCount: 0, totalTokens: 0, totalCredits: 0, running: false
             ))

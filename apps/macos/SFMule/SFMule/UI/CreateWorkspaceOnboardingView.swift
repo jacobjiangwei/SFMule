@@ -236,10 +236,44 @@ struct CreateWorkspaceOnboardingView: View {
                         }
                         Spacer(minLength: 8)
                         if status.isInstalled {
-                            Button(status.isAuthenticated ? "Sign in again" : "Sign in with CLI") {
-                                Task { await store.launchCLILogin(status.provider) }
+                            if status.isAuthenticated {
+                                HStack(spacing: 6) {
+                                    Label("Signed in", systemImage: "checkmark.circle.fill")
+                                        .font(.caption.weight(.semibold))
+                                        .foregroundStyle(.green)
+                                        .padding(.horizontal, 9).padding(.vertical, 4)
+                                        .background(Color.green.opacity(0.14), in: Capsule())
+                                    Menu {
+                                        Button("Switch account in Terminal…") {
+                                            Task { await store.launchCLILogin(status.provider) }
+                                        }
+                                    } label: {
+                                        Image(systemName: "ellipsis.circle")
+                                            .font(.callout)
+                                            .foregroundStyle(.secondary)
+                                    }
+                                    .menuStyle(.borderlessButton)
+                                    .fixedSize()
+                                    .help("Account options")
+                                }
+                            } else if readyViaBYOK {
+                                HStack(spacing: 6) {
+                                    Label("BYOK ready", systemImage: "checkmark.seal.fill")
+                                        .font(.caption.weight(.semibold))
+                                        .foregroundStyle(.green)
+                                        .padding(.horizontal, 9).padding(.vertical, 4)
+                                        .background(Color.green.opacity(0.14), in: Capsule())
+                                    Button("Sign in with CLI") {
+                                        Task { await store.launchCLILogin(status.provider) }
+                                    }
+                                    .buttonStyle(.bordered).controlSize(.small)
+                                }
+                            } else {
+                                Button("Sign in with CLI") {
+                                    Task { await store.launchCLILogin(status.provider) }
+                                }
+                                .buttonStyle(.borderedProminent).controlSize(.small)
                             }
-                            .buttonStyle(.borderedProminent).controlSize(.small)
                         } else {
                             Button("Install in Terminal…") {
                                 pendingInstallProvider = status.provider
@@ -456,10 +490,20 @@ struct CreateWorkspaceOnboardingView: View {
     }
 
     private var step4ConfigureAgents: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Step 4: Add agents to \(createdWorkspace?.name ?? String(localized: "this workspace"))").font(.headline)
-            Text("Select the agents to start with. They use \(store.defaultModel) unless you pick another model. You can add or remove agents later.")
-                .font(.caption).foregroundStyle(.secondary)
+        let allSelected = selectedPresets.count == RolePresets.all.count
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .firstTextBaseline) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Step 4: Add agents to \(createdWorkspace?.name ?? String(localized: "this workspace"))").font(.headline)
+                    Text("All agents are selected by default and use \(store.defaultModel). You can uncheck any role or change settings later.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                Spacer()
+                Button(allSelected ? "Deselect all" : "Select all") {
+                    selectedPresets = allSelected ? [] : Set(RolePresets.all.map(\.id))
+                }
+                .buttonStyle(.bordered).controlSize(.small)
+            }
 
             ScrollView {
                 VStack(spacing: 8) {
@@ -477,12 +521,12 @@ struct CreateWorkspaceOnboardingView: View {
                                     Text("@\(preset.defaultUsername)").font(.caption.monospaced()).foregroundStyle(.secondary)
                                     Text(preset.roleLabel).font(InterfaceTypography.metadata).padding(.horizontal, 6).padding(.vertical, 1)
                                         .background(Color.purple.opacity(0.25), in: Capsule())
-                                    let isCore = RolePresets.defaultSelectedIDs.contains(preset.id)
-                                    Text(isCore ? "Core" : "Optional")
+                                    let isCore = RolePresets.coreRoleIDs.contains(preset.id)
+                                    Text(isCore ? "Core" : "Specialist")
                                         .font(InterfaceTypography.metadata)
                                         .padding(.horizontal, 6).padding(.vertical, 1)
-                                        .background((isCore ? Color.mint : Color.gray).opacity(0.18), in: Capsule())
-                                        .foregroundStyle(isCore ? Color.mint : Color.secondary)
+                                        .background((isCore ? Color.mint : Color.blue).opacity(0.18), in: Capsule())
+                                        .foregroundStyle(isCore ? Color.mint : Color.blue)
                                 }
                                 Text(preset.bio).font(InterfaceTypography.secondary).foregroundStyle(.secondary).lineLimit(2)
                             }

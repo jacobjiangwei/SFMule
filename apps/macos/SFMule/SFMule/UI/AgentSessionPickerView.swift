@@ -46,40 +46,90 @@ struct AgentFileLogView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Picker("Session", selection: $selection) {
-                    if hasLegacyLog || sessions.isEmpty { Text(hasLegacyLog ? "Legacy shared log" : "No sessions yet").tag(String?.none) }
-                    ForEach(sessions) { session in
-                        Text("Thread #\(session.threadID) · \(session.runtimeSessionID.map { String($0.prefix(8)) } ?? String(localized: "No CLI session")) · \(session.status.label)")
-                            .tag(Optional(session.id))
+            HStack(spacing: 8) {
+                if sessions.isEmpty {
+                    Text(hasLegacyLog ? "Legacy log" : "No sessions yet")
+                        .font(InterfaceTypography.secondary)
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                } else {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 6) {
+                            ForEach(sessions) { session in
+                                let isSelected = selection == session.id
+                                Button {
+                                    selection = session.id
+                                } label: {
+                                    HStack(spacing: 6) {
+                                        Circle()
+                                            .fill(sessionStatusColor(session.status))
+                                            .frame(width: 6, height: 6)
+                                        Text("#\(session.threadID)")
+                                            .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                                            .foregroundStyle(isSelected ? .white : .secondary)
+                                        Text(shortTitle(session.title))
+                                            .font(InterfaceTypography.metadata.weight(isSelected ? .semibold : .regular))
+                                            .lineLimit(1)
+                                            .frame(maxWidth: 160, alignment: .leading)
+                                    }
+                                    .padding(.horizontal, 9).padding(.vertical, 5)
+                                    .background(
+                                        isSelected ? Color.accentColor.opacity(0.28) : Color.white.opacity(0.05),
+                                        in: RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                    )
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                            .stroke(isSelected ? Color.accentColor.opacity(0.6) : Color.white.opacity(0.07))
+                                    )
+                                    .foregroundStyle(isSelected ? .white : .white.opacity(0.8))
+                                }
+                                .buttonStyle(.plain)
+                                .help(session.title)
+                            }
+                            if hasLegacyLog {
+                                let isLegacy = selection == nil
+                                Button {
+                                    selection = nil
+                                } label: {
+                                    Text("Legacy log")
+                                        .font(InterfaceTypography.metadata)
+                                        .padding(.horizontal, 9).padding(.vertical, 5)
+                                        .background(isLegacy ? Color.accentColor.opacity(0.28) : Color.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 7))
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
                     }
                 }
-                .frame(maxWidth: .infinity)
-                Button("Refresh") { Task { await refresh() } }.fixedSize()
-            }
-            HStack {
-                Button("Restore CLI history…") { chooseHistory() }.disabled(recovering)
+
                 if recovering { ProgressView().controlSize(.small) }
-                Spacer(minLength: 0)
-            }
-            if let selectedSession {
-                Text(selectedSession.title).font(InterfaceTypography.secondary.weight(.medium)).lineLimit(2)
-                    .help(selectedSession.title)
-                Text("Session: \(selectedSession.runtimeSessionID ?? String(localized: "no CLI session ID yet"))")
-                    .font(InterfaceTypography.code).foregroundStyle(.secondary).textSelection(.enabled)
-                Text("\(selectedSession.createdAt.formatted(date: .abbreviated, time: .standard)) → \(selectedSession.updatedAt.formatted(date: .abbreviated, time: .standard)) · \(selectedSession.status.label)")
-                    .font(InterfaceTypography.metadata).foregroundStyle(.secondary)
-                if let error = selectedSession.lastError {
-                    Text(error).font(InterfaceTypography.secondary).foregroundStyle(.red).lineLimit(3).help(error)
+                Menu {
+                    Button("Refresh sessions") { Task { await refresh() } }
+                    Button("Restore CLI history…") { chooseHistory() }.disabled(recovering)
+                } label: {
+                    Image(systemName: "ellipsis.circle")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
                 }
-            } else {
-                Text(hasLegacyLog ? "Legacy logs do not identify their sessions and are kept separate." : "Agent sessions and logs appear here when the agent starts work on a thread.")
-                    .font(InterfaceTypography.secondary).foregroundStyle(.secondary)
+                .menuStyle(.borderlessButton)
+                .fixedSize()
+                .help("Session actions")
+            }
+
+            if let error = selectedSession?.lastError {
+                Text(error).font(InterfaceTypography.secondary).foregroundStyle(.red).lineLimit(2).help(error)
             }
             if let errorMessage { Text(errorMessage).font(.caption).foregroundStyle(.red) }
-            AgentSessionLogView(store: store, workspaceID: workspaceID, agentID: agentID,
-                                sessionID: selection, sessionStatus: selectedSession?.status)
-                .id("\(workspaceID):\(agentID):\(selection ?? "legacy")")
+
+            AgentSessionLogView(
+                store: store,
+                workspaceID: workspaceID,
+                agentID: agentID,
+                sessionID: selection,
+                sessionStatus: selectedSession?.status,
+                compact: true
+            )
+            .id("\(workspaceID):\(agentID):\(selection ?? "legacy")")
         }
         .task(id: "\(workspaceID):\(agentID)") {
             sessions = []; selection = nil; initialized = false
@@ -91,6 +141,22 @@ struct AgentFileLogView: View {
                     await refresh()
                 }
             }
+        }
+    }
+
+    private func shortTitle(_ raw: String) -> String {
+        let first = raw.components(separatedBy: .newlines)
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .first(where: { !$0.isEmpty }) ?? raw
+        return first.isEmpty ? String(localized: "Untitled thread") : first
+    }
+
+    private func sessionStatusColor(_ status: AgentSessionStatus) -> Color {
+        switch status {
+        case .running: return .orange
+        case .idle: return .green
+        case .failed: return .red
+        case .stopped, .interrupted, .imported: return .secondary
         }
     }
 

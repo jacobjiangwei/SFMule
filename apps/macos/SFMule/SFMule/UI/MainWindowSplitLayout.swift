@@ -2,17 +2,17 @@ import AppKit
 import SwiftUI
 
 struct MainWindowSplitLayout: Equatable, Sendable {
-    static let railWidth: CGFloat = 68
+    static let railWidth: CGFloat = 192
     static let dividerWidth: CGFloat = 1
 
-    static let sidebarMinWidth: CGFloat = 220
-    static let sidebarDefaultWidth: CGFloat = 276
-    static let sidebarMaxWidth: CGFloat = 480
+    static let sidebarMinWidth: CGFloat = 216
+    static let sidebarDefaultWidth: CGFloat = 264
+    static let sidebarMaxWidth: CGFloat = 460
 
-    static let mainMinWidth: CGFloat = 400
+    static let mainMinWidth: CGFloat = 380
 
     static let inspectorMinWidth: CGFloat = 300
-    static let inspectorDefaultWidth: CGFloat = 430
+    static let inspectorDefaultWidth: CGFloat = 410
 
     static let splitMinimum: CGFloat = railWidth + sidebarMinWidth + mainMinWidth + inspectorMinWidth + dividerWidth * 2
 

@@ -18,13 +18,20 @@ enum CopilotWorkbenchRegression {
             preferredSidebarWidth: MainWindowSplitLayout.sidebarDefaultWidth,
             preferredInspectorWidth: MainWindowSplitLayout.inspectorDefaultWidth
         )
-        precondition(base.sidebarWidth == 276 && base.inspectorWidth == 430 && base.mainWidth == 504,
+        let expectedMain = 1280 - MainWindowSplitLayout.railWidth - MainWindowSplitLayout.dividerWidth * 2
+            - MainWindowSplitLayout.sidebarDefaultWidth - MainWindowSplitLayout.inspectorDefaultWidth
+        precondition(base.sidebarWidth == MainWindowSplitLayout.sidebarDefaultWidth
+                     && base.inspectorWidth == MainWindowSplitLayout.inspectorDefaultWidth
+                     && base.mainWidth == expectedMain,
                      "Default split layout mismatch: \(base)")
 
         let widerInspector = MainWindowSplitLayout.dragInspector(
-            startWidth: base.inspectorWidth, deltaX: -120, totalWidth: 1280, lockedSidebarWidth: base.sidebarWidth
+            startWidth: base.inspectorWidth, deltaX: -200, totalWidth: 1280, lockedSidebarWidth: base.sidebarWidth
         )
-        precondition(widerInspector == 534, "Inspector drag should clamp to leave mainMinWidth (400): got \(widerInspector)")
+        let expectedMaxInspector = 1280 - MainWindowSplitLayout.railWidth - MainWindowSplitLayout.dividerWidth * 2
+            - base.sidebarWidth - MainWindowSplitLayout.mainMinWidth
+        precondition(widerInspector == expectedMaxInspector,
+                     "Inspector drag should clamp to leave mainMinWidth (\(MainWindowSplitLayout.mainMinWidth)): got \(widerInspector)")
 
         let narrowerInspector = MainWindowSplitLayout.dragInspector(
             startWidth: base.inspectorWidth, deltaX: 400, totalWidth: 1280, lockedSidebarWidth: base.sidebarWidth
@@ -35,7 +42,10 @@ enum CopilotWorkbenchRegression {
         let widerSidebar = MainWindowSplitLayout.dragSidebar(
             startWidth: base.sidebarWidth, deltaX: 300, totalWidth: 1280, showingInspector: true, lockedInspectorWidth: base.inspectorWidth
         )
-        precondition(widerSidebar == 380, "Sidebar drag with inspector open should respect locked inspector & mainMinWidth: got \(widerSidebar)")
+        let expectedMaxSidebar = 1280 - MainWindowSplitLayout.railWidth - MainWindowSplitLayout.dividerWidth * 2
+            - base.inspectorWidth - MainWindowSplitLayout.mainMinWidth
+        precondition(widerSidebar == expectedMaxSidebar,
+                     "Sidebar drag with inspector open should respect locked inspector & mainMinWidth: got \(widerSidebar)")
 
         let noInspectorSidebar = MainWindowSplitLayout.dragSidebar(
             startWidth: base.sidebarWidth, deltaX: 400, totalWidth: 1280, showingInspector: false, lockedInspectorWidth: 0
@@ -44,12 +54,12 @@ enum CopilotWorkbenchRegression {
                      "Sidebar drag without inspector should cap at sidebarMaxWidth: got \(noInspectorSidebar)")
 
         let narrowWindow = MainWindowSplitLayout.resolve(
-            totalWidth: 1020, showingInspector: true, preferredSidebarWidth: 460, preferredInspectorWidth: 600
+            totalWidth: MainWindowSplitLayout.splitMinimum, showingInspector: true, preferredSidebarWidth: 460, preferredInspectorWidth: 600
         )
         precondition(narrowWindow.mainWidth >= MainWindowSplitLayout.mainMinWidth
                      && narrowWindow.sidebarWidth >= MainWindowSplitLayout.sidebarMinWidth
                      && narrowWindow.inspectorWidth >= MainWindowSplitLayout.inspectorMinWidth
-                     && MainWindowSplitLayout.railWidth + narrowWindow.sidebarWidth + narrowWindow.mainWidth + narrowWindow.inspectorWidth + 2 <= 1020,
+                     && MainWindowSplitLayout.railWidth + narrowWindow.sidebarWidth + narrowWindow.mainWidth + narrowWindow.inspectorWidth + 2 <= MainWindowSplitLayout.splitMinimum,
                      "Narrow window layout overflowed: \(narrowWindow)")
     }
 
@@ -146,7 +156,15 @@ enum CopilotWorkbenchRegression {
         try Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]).write(to: pngURL)
 
         let snap = await WorkspaceDiffEngine.inspect(directory: repo.path)
-        precondition(snap.isGitRepository && snap.files.count >= 2 && snap.uiFiles.count == 2, "Diff snapshot missed UI files: \(snap.files)")
+        precondition(snap.isGitRepository && snap.mode == .workingTree && snap.files.count >= 2 && snap.uiFiles.count == 2, "Diff snapshot missed UI files: \(snap.files)")
+        precondition(snap.trackedFiles.map(\.path) == ["DashboardView.swift"], "Tracked git diff should separate DashboardView from untracked files: \(snap.trackedFiles)")
+        precondition(snap.untrackedFiles.contains(where: { $0.path == "NewSheet.swift" }), "Untracked list missing NewSheet.swift")
+        // Ignored build/OS untracked directories must never pollute diff snapshots.
+        let buildJunk = repo.appendingPathComponent("node_modules/pkg", isDirectory: true)
+        try fm.createDirectory(at: buildJunk, withIntermediateDirectories: true)
+        try "junk".write(to: buildJunk.appendingPathComponent("index.js"), atomically: true, encoding: .utf8)
+        let cleanSnap = await WorkspaceDiffEngine.inspect(directory: repo.path)
+        precondition(!cleanSnap.files.contains(where: { $0.path.contains("node_modules") }), "Diff leaked node_modules untracked files")
         let viewDiff = snap.files.first(where: { $0.path == "DashboardView.swift" })!
         let lines = await WorkspaceDiffEngine.fileDiffLines(directory: repo.path, file: viewDiff)
         precondition(lines.contains(where: { $0.kind == .added && $0.text.contains("isDemoMode") }), "Unified diff parser missed added line")
@@ -220,9 +238,37 @@ enum CopilotWorkbenchRegression {
     }
 
     private static func rolesAndStackSkills(_ paths: WorkspacePaths) async throws {
-        precondition(RolePresets.defaultSelectedIDs == ["engineer", "qa", "pm", "researcher"], "Default core roles mismatch")
+        precondition(RolePresets.coreRoleIDs == ["engineer", "qa", "pm", "researcher"], "Core role IDs mismatch")
+        precondition(RolePresets.defaultSelectedIDs == Set(RolePresets.all.map(\.id)), "Default onboarding selection should select all agents")
+        precondition(AgentWorkbenchSection.allCases.first == .activity, "Activity should be the first tab in Agent workbench")
         precondition(RolePresets.find("reviewer") != nil && BuiltinAgentSkills.markdown(for: "role-reviewer") != nil, "Reviewer preset/skill missing")
         precondition(BuiltinAgentSkills.markdown(for: "stack-apple-verify") != nil && BuiltinAgentSkills.markdown(for: "stack-web-verify") != nil, "Stack skills missing")
+
+        // Verify AgentRoleCategory grouping for categorized Agents UI.
+        let now = Date()
+        let sampleMembers = RolePresets.all.map {
+            Member(id: "m-\($0.id)", workspaceID: "cat", username: $0.defaultUsername, displayName: $0.defaultDisplayName, kind: .agent, role: $0.roleLabel, bio: $0.bio)
+        } + [Member(id: "m-devops", workspaceID: "cat", username: "devops", displayName: "DevOps", kind: .agent, role: "DevOps", bio: "CI/CD")]
+        let sampleConfigs = RolePresets.all.map {
+            AgentConfig(memberID: "m-\($0.id)", presetID: $0.id, provider: .copilot, model: "gemini-4-neon", systemInstruction: "", enabled: true, lastError: nil, updatedAt: now)
+        } + [AgentConfig(memberID: "m-devops", presetID: "custom", provider: .copilot, model: "gemini-4-neon", systemInstruction: "", enabled: true, lastError: nil, updatedAt: now)]
+        let grouped = AgentRoleCategory.grouped(agents: sampleMembers, configs: sampleConfigs)
+        precondition(grouped.map(\.category) == [.planning, .building, .quality, .custom], "Agent role categories mismatch: \(grouped.map(\.category))")
+        precondition(Set(grouped[0].agents.map(\.username)) == ["pm", "researcher", "architect"])
+        precondition(Set(grouped[1].agents.map(\.username)) == ["engineer", "ux"])
+        precondition(Set(grouped[2].agents.map(\.username)) == ["qa", "reviewer"])
+        precondition(grouped[3].agents.map(\.username) == ["devops"])
+
+        // Verify ThreadIntentRouter bilingual routing & fallback.
+        precondition(ThreadIntentRouter.route(messageBody: "帮我修一下登录报错的 bug", enabledAgents: sampleMembers, configs: sampleConfigs)?.roleKey == "engineer")
+        precondition(ThreadIntentRouter.route(messageBody: "请跑一遍端到端回归测试验收一下", enabledAgents: sampleMembers, configs: sampleConfigs)?.roleKey == "qa")
+        precondition(ThreadIntentRouter.route(messageBody: "左边界面太复杂了，重新做一下布局优化", enabledAgents: sampleMembers, configs: sampleConfigs)?.roleKey == "ux")
+        precondition(ThreadIntentRouter.route(messageBody: "帮我做个方案对比和竞品调研", enabledAgents: sampleMembers, configs: sampleConfigs)?.roleKey == "researcher")
+        precondition(ThreadIntentRouter.route(messageBody: "写一份产品规划和 PRD 需求文档", enabledAgents: sampleMembers, configs: sampleConfigs)?.roleKey == "pm")
+        precondition(ThreadIntentRouter.route(messageBody: "帮我做一下 code review 和安全审计", enabledAgents: sampleMembers, configs: sampleConfigs)?.roleKey == "reviewer")
+        precondition(ThreadIntentRouter.route(messageBody: "做一下系统架构设计和模块拆分", enabledAgents: sampleMembers, configs: sampleConfigs)?.roleKey == "architect")
+        precondition(ThreadIntentRouter.route(messageBody: "DevOps pipeline failed on macOS", enabledAgents: sampleMembers, configs: sampleConfigs)?.targetUsername == "devops")
+        precondition(ThreadIntentRouter.route(messageBody: "hello there", enabledAgents: sampleMembers, configs: sampleConfigs)?.roleKey == "engineer")
 
         // Verify R-160 legacy PM instruction auto-upgrades without losing user-customized ones.
         let db = try ChatDatabase(paths: paths)

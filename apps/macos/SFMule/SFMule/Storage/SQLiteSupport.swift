@@ -77,8 +77,16 @@ nonisolated enum SQLValue {
         sqlite3_column_type(stmt, col) == SQLITE_NULL ? nil : sqlite3_column_int64(stmt, col)
     }
 
-    static func iso(_ date: Date) -> String { date.ISO8601Format() }
-    static func parseDate(_ raw: String) -> Date { (try? Date(raw, strategy: .iso8601)) ?? Date() }
+    static func iso(_ date: Date) -> String {
+        date.ISO8601Format(.iso8601.year().month().day().time(includingFractionalSeconds: true).timeSeparator(.colon))
+    }
+
+    static func parseDate(_ raw: String) -> Date {
+        if let d = try? Date(raw, strategy: .iso8601.year().month().day().time(includingFractionalSeconds: true).timeSeparator(.colon)) {
+            return d
+        }
+        return (try? Date(raw, strategy: .iso8601)) ?? Date()
+    }
 
     static func encodeJSON<T: Encodable>(_ value: T) -> String {
         let encoder = JSONEncoder()

@@ -6,6 +6,8 @@ enum EmailThreadRegression {
         try await threadProjectionAndInbox(paths)
         try await serverNoWebSocketAndPortFallback(paths)
         try await mailEnvelopeContextSavings(paths)
+        try await unmentionedThreadAutoRouting(paths)
+        try await workspaceOrderingSubThreadsAndPlans(paths)
     }
 
     private static func threadProjectionAndInbox(_ paths: WorkspacePaths) async throws {
@@ -118,11 +120,129 @@ enum EmailThreadRegression {
         precondition(!prompt.contains("ANCIENT_VERBOSE_SPEC_BODY_TOKEN"),
                      "Mail envelope bloated bootstrap prompt with full historical body instead of TOC pointer")
     }
+
+    private static func unmentionedThreadAutoRouting(_ paths: WorkspacePaths) async throws {
+        let db = try ChatDatabase(paths: paths)
+        let wsID = "auto-route-ws"
+        _ = try await db.createWorkspaceRecord(id: wsID, name: "AutoRoute", shortName: "AR", gitURL: "",
+            defaultBranch: "main", rootPath: paths.workspaceRoot(wsID).path, repoPath: nil)
+        let ch = try await db.listChannels(workspaceID: wsID)[0]
+        _ = try await db.createAgent(workspaceID: wsID, presetID: "engineer", username: "engineer", displayName: "Engineer", provider: .copilot, model: "fixture", instruction: "")
+        let (qa, _) = try await db.createAgent(workspaceID: wsID, presetID: "qa", username: "qa", displayName: "QA", provider: .copilot, model: "fixture", instruction: "")
+
+        let logs = AgentLogFileStore(paths: paths)
+        let appLog = AppLogStore(paths: paths)
+        let git = GitWorktreeManager(db: db, paths: paths, appLog: appLog)
+        let adapter = EnvelopeCaptureAdapter()
+        let routeCapture = AutoRouteCapture()
+        let supervisor = AgentSupervisor(
+            db: db, paths: paths, logStore: logs, appLog: appLog, git: git,
+            keepAwake: PowerKeepAwake(), adapters: [.copilot: adapter],
+            cliSessionsDirectory: paths.baseURL.appendingPathComponent("auto-route-cli")
+        )
+        await supervisor.setAutoRouteHandler { threadID, decision in
+            Task { await routeCapture.record(threadID: threadID, decision: decision) }
+        }
+
+        // Human opens a new thread without @mentioning anyone -> auto-routes to @qa based on testing intent.
+        let unmentionedRoot = try await db.postMessage(
+            channelID: ch.id, authorID: ChatDatabase.localHumanID,
+            body: "请帮我跑一遍回归测试，验收一下登录流程"
+        )
+        precondition(unmentionedRoot.mentions.isEmpty, "Fixture message should not contain explicit mentions")
+        await supervisor.handleIncomingMessage(unmentionedRoot)
+        let (agentID, prompt) = try await adapter.waitForCapturedTurn()
+        precondition(agentID == qa.id, "Unmentioned QA thread should auto-route to QA agent, got \(agentID)")
+        precondition(prompt.contains("自动意图路由"), "Auto-routed prompt should include routing note")
+        let recorded = try await routeCapture.waitForDecision()
+        precondition(recorded.threadID == unmentionedRoot.id && recorded.decision.targetID == qa.id,
+                     "Auto-route callback was not fired for unmentioned thread")
+    }
+
+    private static func workspaceOrderingSubThreadsAndPlans(_ paths: WorkspacePaths) async throws {
+        let db = try ChatDatabase(paths: paths)
+        let wsA = "ws-sub-\(UUID().uuidString.prefix(6))"
+        let wsB = "ws-sub-\(UUID().uuidString.prefix(6))"
+        _ = try await db.createWorkspaceRecord(id: wsA, name: "Alpha", shortName: "AL", gitURL: "",
+            defaultBranch: "main", rootPath: paths.workspaceRoot(wsA).path, repoPath: nil)
+        try await Task.sleep(for: .milliseconds(25))
+        _ = try await db.createWorkspaceRecord(id: wsB, name: "Beta", shortName: "BE", gitURL: "",
+            defaultBranch: "main", rootPath: paths.workspaceRoot(wsB).path, repoPath: nil)
+
+        // Workspaces stay in stable creation order (never jump when clicked or messaged).
+        let order1 = try await db.listWorkspaces().map(\.id)
+        precondition(order1.firstIndex(of: wsA)! < order1.firstIndex(of: wsB)!, "Expected stable workspace creation order: \(order1)")
+
+        // Test SubThreads + Plan via MCP tools.
+        let ch = try await db.listChannels(workspaceID: wsA)[0]
+        let (pm, _) = try await db.createAgent(workspaceID: wsA, presetID: "pm", username: "pm", displayName: "PM", provider: .copilot, model: "fixture", instruction: "")
+        let parent = try await db.postMessage(channelID: ch.id, authorID: ChatDatabase.localHumanID, body: "Master feature plan")
+        let appLog = AppLogStore(paths: paths)
+        let git = GitWorktreeManager(db: db, paths: paths, appLog: appLog)
+        let mcp = MCPBridgeHandler(db: db, git: git, paths: paths)
+
+        func callTool(_ name: String, _ args: [String: Any], threadID: Int64) async throws -> [String: Any] {
+            let body = try JSONSerialization.data(withJSONObject: ["jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": ["name": name, "arguments": args]])
+            let (_, data) = await mcp.handleRequest(body: body, query: ["agentId": pm.id, "workspaceId": wsA, "threadId": "\(threadID)"], headers: [:])
+            let resp = (try JSONSerialization.jsonObject(with: data) as? [String: Any]) ?? [:]
+            let text = (((resp["result"] as? [String: Any])?["content"] as? [[String: Any]])?.first?["text"] as? String) ?? "{}"
+            return (try JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any]) ?? [:]
+        }
+
+        // 1. thread_save_plan writes plan markdown & creates linked subThreads.
+        let planRes = try await callTool("thread_save_plan", [
+            "markdown": "# Launch Plan\n\n- Build API\n- Build UI",
+            "subThreads": [
+                ["title": "Subtask 1: API", "detail": "Implement backend endpoint"],
+                ["title": "Subtask 2: UI", "detail": "Implement frontend view"],
+            ],
+        ], threadID: parent.id)
+        precondition((planRes["ok"] as? Bool) == true, "thread_save_plan failed: \(planRes)")
+        let planPath = planRes["planFilePath"] as? String ?? ""
+        precondition(FileManager.default.fileExists(atPath: planPath), "Plan markdown file not written at \(planPath)")
+        let subIDs = (planRes["subThreadIds"] as? [NSNumber])?.map(\.int64Value) ?? []
+        precondition(subIDs.count == 2, "Expected 2 created subThreads, got \(subIDs)")
+
+        // 2. chat_create_thread inside parent defaults to subThread; standalone:true stays top-level.
+        let autoSub = try await callTool("chat_create_thread", ["body": "Subtask 3: QA"], threadID: parent.id)
+        precondition((autoSub["parentThreadId"] as? NSNumber)?.int64Value == parent.id, "Auto-linked subThread missing parentThreadId: \(autoSub)")
+        let standalone = try await callTool("chat_create_thread", ["body": "Unrelated topic", "standalone": true], threadID: parent.id)
+        precondition(standalone["parentThreadId"] == nil, "Standalone thread unexpectedly linked to parent: \(standalone)")
+
+        // 3. thread_mark_complete toggles green checkmark status on a subThread.
+        let markRes = try await callTool("thread_mark_complete", ["completed": true], threadID: subIDs[0])
+        precondition((markRes["ok"] as? Bool) == true && (markRes["completed"] as? Bool) == true, "thread_mark_complete failed: \(markRes)")
+
+        // 4. listWorkspaceThreads reflects parentThreadID, isCompleted, and planFilePath.
+        let inbox = try await db.listWorkspaceThreads(workspaceID: wsA, memberID: ChatDatabase.localHumanID).threads
+        let parentItem = inbox.first(where: { $0.id == parent.id })
+        let sub0Item = inbox.first(where: { $0.id == subIDs[0] })
+        let sub1Item = inbox.first(where: { $0.id == subIDs[1] })
+        let standaloneID = (standalone["threadId"] as? NSNumber)?.int64Value ?? 0
+        let standaloneItem = inbox.first(where: { $0.id == standaloneID })
+        precondition(parentItem?.planFilePath == planPath && parentItem?.parentThreadID == nil, "Parent inbox item metadata wrong")
+        precondition(sub0Item?.parentThreadID == parent.id && sub0Item?.isCompleted == true, "Completed subThread metadata wrong")
+        precondition(sub1Item?.parentThreadID == parent.id && sub1Item?.isCompleted == false, "Open subThread metadata wrong")
+        precondition(standaloneItem?.parentThreadID == nil, "Standalone thread should have nil parentThreadID")
+    }
+}
+
+private actor AutoRouteCapture {
+    private var entry: (threadID: Int64, decision: IntentRouteDecision)?
+    func record(threadID: Int64, decision: IntentRouteDecision) { entry = (threadID, decision) }
+    func waitForDecision() async throws -> (threadID: Int64, decision: IntentRouteDecision) {
+        for _ in 0..<200 {
+            if let entry { return entry }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        preconditionFailure("Timed out waiting for auto-route decision")
+    }
 }
 
 private actor EnvelopeCaptureAdapter: AgentRuntimeAdapter {
     let provider: CLIProviderKind = .copilot
     private var captured: String?
+    private var capturedAgentID: String?
 
     func runTurn(
         _ request: AgentTurnRequest,
@@ -130,14 +250,19 @@ private actor EnvelopeCaptureAdapter: AgentRuntimeAdapter {
         onLog: @escaping @Sendable (AgentLogRecord) async throws -> Void
     ) async throws -> AgentTurnResult {
         captured = request.prompt
+        capturedAgentID = request.agent.id
         return AgentTurnResult(replyText: "[NO_REPLY]", sessionID: "env-session", repliedThreadIDs: [], usages: [])
     }
 
     func cancel(agentID: String) async {}
 
     func waitForPrompt() async throws -> String {
+        try await waitForCapturedTurn().prompt
+    }
+
+    func waitForCapturedTurn() async throws -> (agentID: String, prompt: String) {
         for _ in 0..<200 {
-            if let captured { return captured }
+            if let captured, let capturedAgentID { return (capturedAgentID, captured) }
             try await Task.sleep(for: .milliseconds(10))
         }
         preconditionFailure("Timed out waiting for mail envelope prompt")

@@ -242,15 +242,17 @@ nonisolated struct ResolvedCustomLLMProvider: Sendable, CustomStringConvertible,
 }
 
 nonisolated enum PermissionMode: String, Codable, CaseIterable, Identifiable, Sendable {
-    case confirm
     case allowAll
+    case confirm
+
+    static let defaultMode: PermissionMode = .allowAll
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
-        case .confirm: return String(localized: "Ask before running (recommended)")
-        case .allowAll: return String(localized: "Allow all")
+        case .allowAll: return String(localized: "Allow all (recommended)")
+        case .confirm: return String(localized: "Ask before running")
         }
     }
 }

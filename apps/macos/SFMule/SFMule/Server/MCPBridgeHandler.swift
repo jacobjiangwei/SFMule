@@ -4,7 +4,7 @@ actor MCPBridgeHandler {
     private let db: ChatDatabase
     private let git: GitWorktreeManager
     private let paths: WorkspacePaths
-    private var permissionMode: PermissionMode = .confirm
+    private var permissionMode: PermissionMode = .defaultMode
     var onMessagePosted: (@Sendable (ChatMessage) -> Void)?
     var onWorktreeMilestone: (@Sendable (Int64) -> Void)?
 
@@ -113,7 +113,15 @@ actor MCPBridgeHandler {
                 let body = (args["body"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
                 let detail = (args["detail"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
                 guard !body.isEmpty else { throw StoreError.invalid("话题标题不能为空") }
+                let standalone = (args["standalone"] as? Bool) ?? false
+                let explicitParent = (args["parentThreadId"] as? NSNumber)?.int64Value ?? 0
+                let effectiveParent: Int64? = standalone ? nil : (explicitParent > 0 ? explicitParent : (currentThreadID > 0 ? currentThreadID : nil))
                 let root = try await db.postMessage(channelID: ch, threadID: nil, authorID: agentID, body: body)
+                var linkedParentID: Int64? = nil
+                if let parentID = effectiveParent {
+                    let meta = try await db.setThreadParent(threadID: root.id, workspaceID: workspaceID, parentThreadID: parentID)
+                    linkedParentID = meta.parentThreadID
+                }
                 onMessagePosted?(root)
                 if let ws = try await db.listWorkspaces().first(where: { $0.id == workspaceID }) {
                     if let wt = try await git.ensureThreadWorktree(workspace: ws, channelID: ch, threadID: root.id, title: body),
@@ -125,7 +133,49 @@ actor MCPBridgeHandler {
                     let reply = try await db.postMessage(channelID: ch, threadID: root.id, replyToID: root.id, authorID: agentID, body: detail)
                     onMessagePosted?(reply)
                 }
-                return ["ok": true, "threadId": root.id, "channelId": ch]
+                var out: [String: Any] = ["ok": true, "threadId": root.id, "channelId": ch]
+                if let linkedParentID { out["parentThreadId"] = linkedParentID }
+                return out
+            case "thread_save_plan":
+                let targetTid = (args["threadId"] as? NSNumber)?.int64Value ?? currentThreadID
+                guard targetTid > 0 else { throw StoreError.invalid("请指定有效的 threadId") }
+                let root = try await db.getMessage(id: targetTid)
+                guard root.threadID == nil, try await db.channelWorkspaceID(root.channelID) == workspaceID else {
+                    throw StoreError.invalid("Thread 不属于当前工作区")
+                }
+                let markdown = (args["markdown"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !markdown.isEmpty else { throw StoreError.invalid("Plan 内容不能为空") }
+                try paths.ensureWorkspaceDirs(workspaceID, includeWorktrees: false)
+                let planURL = paths.threadPlanURL(workspaceID, threadID: targetTid)
+                try markdown.write(to: planURL, atomically: true, encoding: .utf8)
+                _ = try await db.setThreadPlanPath(threadID: targetTid, workspaceID: workspaceID, planFilePath: planURL.path)
+                var createdSubThreadIDs: [Int64] = []
+                if let subSpecs = args["subThreads"] as? [[String: Any]], !subSpecs.isEmpty {
+                    let ws = try await db.listWorkspaces().first(where: { $0.id == workspaceID })
+                    for spec in subSpecs.prefix(12) {
+                        let title = ((spec["title"] as? String) ?? (spec["body"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                        guard !title.isEmpty else { continue }
+                        let subDetail = (spec["detail"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                        let subRoot = try await db.postMessage(channelID: root.channelID, threadID: nil, authorID: agentID, body: title)
+                        _ = try await db.setThreadParent(threadID: subRoot.id, workspaceID: workspaceID, parentThreadID: targetTid)
+                        onMessagePosted?(subRoot)
+                        if let ws {
+                            _ = try? await git.ensureThreadWorktree(workspace: ws, channelID: root.channelID, threadID: subRoot.id, title: title)
+                        }
+                        if !subDetail.isEmpty {
+                            let reply = try await db.postMessage(channelID: root.channelID, threadID: subRoot.id, replyToID: subRoot.id, authorID: agentID, body: subDetail)
+                            onMessagePosted?(reply)
+                        }
+                        createdSubThreadIDs.append(subRoot.id)
+                    }
+                }
+                return ["ok": true, "threadId": targetTid, "planFilePath": planURL.path, "subThreadIds": createdSubThreadIDs]
+            case "thread_mark_complete":
+                let targetTid = (args["threadId"] as? NSNumber)?.int64Value ?? currentThreadID
+                guard targetTid > 0 else { throw StoreError.invalid("请指定有效的 threadId") }
+                let completed = (args["completed"] as? Bool) ?? true
+                let meta = try await db.setThreadCompleted(threadID: targetTid, workspaceID: workspaceID, completed: completed)
+                return ["ok": true, "threadId": meta.threadID, "completed": meta.isCompleted, "status": meta.status]
             case "chat_reply_thread":
                 let ch = resolveChannel(args["channelId"] as? String)
                 let tid = Int64((args["threadId"] as? NSNumber)?.int64Value ?? 0)
@@ -271,6 +321,7 @@ actor MCPBridgeHandler {
                 let gate = DeliveryGateEngine.evaluateQASignOff(diff: diff, messages: history, qaAgentID: agentID)
                 guard gate.passed else { throw StoreError.invalid(gate.reason) }
                 let (merged, warning) = try await git.mergeSignedOffPR(worktree: wt, workspace: ws)
+                _ = try? await db.setThreadCompleted(threadID: currentThreadID, workspaceID: workspaceID, completed: true)
                 onWorktreeMilestone?(currentThreadID)
                 return ["ok": true, "prUrl": merged.prURL ?? "", "warning": warning ?? ""]
             default:
@@ -333,7 +384,9 @@ actor MCPBridgeHandler {
             ["name": "chat_pull_channel_messages", "description": "拉取频道主时间线的话题列表", "inputSchema": ["type": "object", "properties": ["channelId": ["type": "string"]]]],
             ["name": "chat_pull_thread_messages", "description": "拉取指定 Thread 的根消息和历史回复", "inputSchema": ["type": "object", "required": ["threadId"], "properties": ["channelId": ["type": "string"], "threadId": ["type": "integer"]]]],
             ["name": "chat_resolve_message_link", "description": "解析当前工作区的 sfmule 消息链接，读取对应话题、准确消息和近期回复", "inputSchema": ["type": "object", "required": ["url"], "properties": ["url": ["type": "string"]]]],
-            ["name": "chat_create_thread", "description": "在频道开启新话题：body 为 1 行精简标题，detail 为首条详细回复与 @mention", "inputSchema": ["type": "object", "required": ["body"], "properties": ["channelId": ["type": "string"], "body": ["type": "string"], "detail": ["type": "string"]]]],
+            ["name": "chat_create_thread", "description": "开启新 Thread 或基于当前 Thread 拆出子任务 SubThread（在 Thread 内调用默认归属当前 Thread 为 SubThread，传 standalone:true 可开独立顶层话题）", "inputSchema": ["type": "object", "required": ["body"], "properties": ["channelId": ["type": "string"], "body": ["type": "string"], "detail": ["type": "string"], "parentThreadId": ["type": "integer"], "standalone": ["type": "boolean"]]]],
+            ["name": "thread_save_plan", "description": "将当前 Thread 的任务方案/拆解计划保存为右侧 Plan 面板展示的 Markdown 文件，并可一次性创建对应的子任务 SubThreads", "inputSchema": ["type": "object", "required": ["markdown"], "properties": ["threadId": ["type": "integer"], "markdown": ["type": "string"], "subThreads": ["type": "array", "items": ["type": "object", "properties": ["title": ["type": "string"], "detail": ["type": "string"]]]]]]],
+            ["name": "thread_mark_complete", "description": "将当前（或指定）Thread / SubThread 标记为绿色打勾完成（或取消完成），实时同步至父级 Plan 进度", "inputSchema": ["type": "object", "properties": ["threadId": ["type": "integer"], "completed": ["type": "boolean"]]]],
             ["name": "chat_reply_thread", "description": "回复指定 Thread，可附当前 Agent/工作区目录中的图片并 @队友或 @you", "inputSchema": ["type": "object", "required": ["threadId"], "properties": ["channelId": ["type": "string"], "threadId": ["type": "integer"], "body": ["type": "string"], "imagePaths": ["type": "array", "items": ["type": "string"]]]]],
             ["name": "workspace_get_context", "description": "查询当前 Workspace 模式、技术栈、工作目录、改动统计及 Thread/PR 看板", "inputSchema": ["type": "object", "properties": [:]]],
             ["name": "workspace_get_diff", "description": "获取当前工作区/Thread 的改动文件列表、UI 文件标记、自动红旗提示及单文件统一 Diff（供 QA 与 Reviewer 独立盲审）", "inputSchema": ["type": "object", "properties": ["filePath": ["type": "string", "description": "可选：指定文件路径查看逐行统一 Diff；留空则返回改动文件清单与红旗扫描结果"]]]],

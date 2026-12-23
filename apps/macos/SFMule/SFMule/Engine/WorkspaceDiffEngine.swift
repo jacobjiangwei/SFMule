@@ -29,16 +29,27 @@ nonisolated struct ChangedFileDiff: Identifiable, Equatable, Sendable {
     let isUIFile: Bool
 }
 
+nonisolated enum DiffScopeMode: String, Codable, Sendable {
+    case prBranch
+    case workingTree
+    case initialRepo
+}
+
 nonisolated struct WorkspaceDiffSnapshot: Equatable, Sendable {
     let directory: String
     let isGitRepository: Bool
     let branch: String
     let baseBranch: String
     let resolvedDiffRef: String?
+    let mode: DiffScopeMode
     let files: [ChangedFileDiff]
 
+    var trackedFiles: [ChangedFileDiff] { files.filter { $0.status != .untracked } }
+    var untrackedFiles: [ChangedFileDiff] { files.filter { $0.status == .untracked } }
     var totalAdditions: Int { files.reduce(0) { $0 + $1.additions } }
     var totalDeletions: Int { files.reduce(0) { $0 + $1.deletions } }
+    var trackedAdditions: Int { trackedFiles.reduce(0) { $0 + $1.additions } }
+    var trackedDeletions: Int { trackedFiles.reduce(0) { $0 + $1.deletions } }
     var uiFiles: [ChangedFileDiff] { files.filter(\.isUIFile) }
     var isEmpty: Bool { files.isEmpty }
 }
@@ -61,16 +72,32 @@ nonisolated enum WorkspaceDiffEngine {
         return false
     }
 
+    private static let ignoredUntrackedSegments: Set<String> = [
+        ".DS_Store", "DerivedData", ".build", "node_modules", ".next", "dist", "build", "Pods", "target", ".venv", "__pycache__",
+    ]
+
+    private static func isIgnoredUntrackedPath(_ path: String) -> Bool {
+        let parts = path.split(separator: "/").map(String.init)
+        return parts.contains(where: { ignoredUntrackedSegments.contains($0) })
+    }
+
     static func inspect(directory: String, baseBranch: String? = nil) async -> WorkspaceDiffSnapshot {
         let base = baseBranch?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         let dirURL = URL(fileURLWithPath: directory, isDirectory: true)
         guard let probe = try? await ShellRunner.run(executable: "git", arguments: ["-C", directory, "rev-parse", "--is-inside-work-tree"], timeoutSeconds: 10),
               probe.exitCode == 0, probe.stdout.trimmingCharacters(in: .whitespacesAndNewlines) == "true" else {
-            return WorkspaceDiffSnapshot(directory: directory, isGitRepository: false, branch: "", baseBranch: base, resolvedDiffRef: nil, files: [])
+            return WorkspaceDiffSnapshot(directory: directory, isGitRepository: false, branch: "", baseBranch: base, resolvedDiffRef: nil, mode: .workingTree, files: [])
         }
         let branch = (try? await ShellRunner.run(executable: "git", arguments: ["-C", directory, "rev-parse", "--abbrev-ref", "HEAD"], timeoutSeconds: 10))?
             .stdout.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         let diffRef = await resolveDiffBase(directory: directory, currentBranch: branch, baseBranch: base)
+        let mode: DiffScopeMode = if diffRef == nil {
+            .initialRepo
+        } else if !base.isEmpty && base != branch && diffRef != "HEAD" {
+            .prBranch
+        } else {
+            .workingTree
+        }
         var statusMap: [String: DiffFileStatus] = [:]
         var statsMap: [String: (Int, Int)] = [:]
 
@@ -89,12 +116,14 @@ nonisolated enum WorkspaceDiffEngine {
             }
         }
         var untrackedCounted = 0
-        if let st = try? await ShellRunner.run(executable: "git", arguments: ["-C", directory, "status", "--porcelain=v1", "-uall"], timeoutSeconds: 15), st.exitCode == 0 {
+        if mode != .initialRepo,
+           let st = try? await ShellRunner.run(executable: "git", arguments: ["-C", directory, "status", "--porcelain=v1", "-uall"], timeoutSeconds: 15), st.exitCode == 0 {
             for line in st.stdout.components(separatedBy: .newlines) where line.count >= 4 {
                 let code = String(line.prefix(2))
                 var path = String(line.dropFirst(3)).trimmingCharacters(in: CharacterSet(charactersIn: "\""))
                 if let arrow = path.range(of: " -> ") { path = String(path[arrow.upperBound...]) }
                 if code == "??" {
+                    guard !isIgnoredUntrackedPath(path) else { continue }
                     statusMap[path] = .untracked
                     if untrackedCounted < 30 {
                         untrackedCounted += 1
@@ -112,7 +141,7 @@ nonisolated enum WorkspaceDiffEngine {
             return ChangedFileDiff(path: path, status: statusMap[path] ?? .modified,
                                    additions: stat.0, deletions: stat.1, isUIFile: isUIFile(path))
         }
-        return WorkspaceDiffSnapshot(directory: directory, isGitRepository: true, branch: branch, baseBranch: base, resolvedDiffRef: diffRef, files: files)
+        return WorkspaceDiffSnapshot(directory: directory, isGitRepository: true, branch: branch, baseBranch: base, resolvedDiffRef: diffRef, mode: mode, files: files)
     }
 
     static func fileDiffLines(directory: String, file: ChangedFileDiff, baseBranch: String? = nil, resolvedDiffRef: String? = nil) async -> [DiffLine] {

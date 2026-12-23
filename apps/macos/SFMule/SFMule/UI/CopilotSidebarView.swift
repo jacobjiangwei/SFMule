@@ -3,27 +3,54 @@ import SwiftUI
 struct CopilotSidebarView: View {
     @Bindable var store: AppStore
     @State private var sidebarSearch = ""
+    @State private var collapsedParentIDs: Set<Int64> = []
 
-    private var filteredThreads: [ThreadInboxItem] {
-        store.inboxThreads.filter { item in
-            let filterOK: Bool = switch store.inboxFilter {
-            case .all: true
-            case .unread: item.hasUnread || item.hasUnreadMention
-            case .mentions: item.hasAnyMention
-            }
-            guard filterOK else { return false }
-            guard !sidebarSearch.isEmpty else { return true }
-            return item.root.body.localizedCaseInsensitiveContains(sidebarSearch)
-                || item.latestSnippet.localizedCaseInsensitiveContains(sidebarSearch)
-                || "#\(item.id)".contains(sidebarSearch)
+    private func matchesFilter(_ item: ThreadInboxItem) -> Bool {
+        let filterOK: Bool = switch store.inboxFilter {
+        case .all: true
+        case .unread: item.hasUnread || item.hasUnreadMention
+        case .mentions: item.hasAnyMention
         }
+        guard filterOK else { return false }
+        guard !sidebarSearch.isEmpty else { return true }
+        return item.root.body.localizedCaseInsensitiveContains(sidebarSearch)
+            || item.latestSnippet.localizedCaseInsensitiveContains(sidebarSearch)
+            || "#\(item.id)".contains(sidebarSearch)
     }
 
-    private var filteredAgents: [Member] {
-        store.agents.filter {
-            sidebarSearch.isEmpty || $0.username.localizedCaseInsensitiveContains(sidebarSearch)
-                || $0.displayName.localizedCaseInsensitiveContains(sidebarSearch)
+    private var threadHierarchy: (roots: [ThreadInboxItem], childrenByParent: [Int64: [ThreadInboxItem]]) {
+        let allIDs = Set(store.inboxThreads.map(\.id))
+        var childrenMap: [Int64: [ThreadInboxItem]] = [:]
+        var topLevel: [ThreadInboxItem] = []
+
+        for item in store.inboxThreads {
+            if let pid = item.parentThreadID, allIDs.contains(pid) {
+                childrenMap[pid, default: []].append(item)
+            } else {
+                topLevel.append(item)
+            }
         }
+        for key in childrenMap.keys {
+            childrenMap[key]?.sort { $0.id < $1.id }
+        }
+
+        let visibleRoots = topLevel.filter { root in
+            if matchesFilter(root) { return true }
+            return (childrenMap[root.id] ?? []).contains(where: matchesFilter)
+        }
+        var filteredChildren: [Int64: [ThreadInboxItem]] = [:]
+        for root in visibleRoots {
+            let kids = childrenMap[root.id] ?? []
+            if !kids.isEmpty {
+                let matchingKids = (store.inboxFilter == .all && sidebarSearch.isEmpty)
+                    ? kids
+                    : kids.filter { matchesFilter($0) || matchesFilter(root) }
+                if !matchingKids.isEmpty {
+                    filteredChildren[root.id] = matchingKids
+                }
+            }
+        }
+        return (visibleRoots, filteredChildren)
     }
 
     var body: some View {
@@ -75,7 +102,6 @@ struct CopilotSidebarView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 4) {
                     threadsSection
-                    agentsSection
                 }
                 .padding(.vertical, 6)
             }
@@ -130,15 +156,33 @@ struct CopilotSidebarView: View {
     }
 
     private var threadsSection: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            if filteredThreads.isEmpty {
+        let hierarchy = threadHierarchy
+        return VStack(alignment: .leading, spacing: 3) {
+            if hierarchy.roots.isEmpty {
                 Text(store.inboxFilter == .all ? "No threads yet. Use the compose button to start one." : "No threads match this filter.")
                     .font(InterfaceTypography.metadata).foregroundStyle(.white.opacity(0.5))
                     .padding(.horizontal, 14).padding(.vertical, 10)
             }
 
-            ForEach(filteredThreads) { item in
-                threadRow(item)
+            ForEach(hierarchy.roots) { root in
+                let children = hierarchy.childrenByParent[root.id] ?? []
+                let isCollapsed = collapsedParentIDs.contains(root.id)
+                threadRow(root, children: children, isCollapsed: isCollapsed)
+                if !children.isEmpty && !isCollapsed {
+                    VStack(alignment: .leading, spacing: 2) {
+                        ForEach(children) { child in
+                            subThreadRow(child)
+                        }
+                    }
+                    .padding(.leading, 18)
+                    .overlay(alignment: .leading) {
+                        Rectangle()
+                            .fill(Color.white.opacity(0.10))
+                            .frame(width: 1)
+                            .padding(.leading, 16)
+                            .padding(.vertical, 3)
+                    }
+                }
             }
 
             if store.inboxHasMore {
@@ -153,10 +197,12 @@ struct CopilotSidebarView: View {
         }
     }
 
-    private func threadRow(_ item: ThreadInboxItem) -> some View {
+    private func threadRow(_ item: ThreadInboxItem, children: [ThreadInboxItem], isCollapsed: Bool) -> some View {
         let active = store.activeTab == .chat && store.openThreadRoot?.id == item.id
         let working = store.agents.contains { store.agentStates[$0.id]?.status == .working && store.agentStates[$0.id]?.activity.contains("#\(item.id)") == true }
         let isUnread = item.hasUnread || item.hasUnreadMention
+        let completedChildren = children.filter(\.isCompleted).count
+        let allChildrenDone = !children.isEmpty && completedChildren == children.count
         let participantsText = item.participantIDs.compactMap { pid in
             store.members.first(where: { $0.id == pid }).map { "@\($0.username)" }
         }.prefix(3).joined(separator: " ")
@@ -172,8 +218,24 @@ struct CopilotSidebarView: View {
         } label: {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .center, spacing: 6) {
+                    if !children.isEmpty {
+                        Button {
+                            if isCollapsed { collapsedParentIDs.remove(item.id) }
+                            else { collapsedParentIDs.insert(item.id) }
+                        } label: {
+                            Image(systemName: isCollapsed ? "chevron.right" : "chevron.down")
+                                .font(.system(size: 9.5, weight: .semibold))
+                                .foregroundStyle(.white.opacity(0.62))
+                                .frame(width: 14, height: 14)
+                        }
+                        .buttonStyle(.plain)
+                    }
                     if working {
                         Circle().fill(Color.orange).frame(width: 7, height: 7)
+                    } else if item.isCompleted {
+                        Image(systemName: "checkmark.circle.fill")
+                            .font(.system(size: 11))
+                            .foregroundStyle(.green)
                     } else if item.hasUnreadMention {
                         Text("@")
                             .font(.system(size: 10, weight: .bold))
@@ -189,7 +251,7 @@ struct CopilotSidebarView: View {
                     }
                     Text(threadTitle(item.root.body))
                         .font(InterfaceTypography.secondary.weight(isUnread ? .semibold : .regular))
-                        .foregroundStyle(isUnread ? .white : .white.opacity(active ? 0.92 : 0.64))
+                        .foregroundStyle(isUnread ? .white : .white.opacity(active ? 0.92 : 0.68))
                         .lineLimit(1)
                     Spacer(minLength: 4)
                     Text(item.latestActivityAt, format: .dateTime.month().day())
@@ -208,6 +270,17 @@ struct CopilotSidebarView: View {
                     Text("#\(item.id)")
                         .font(.system(size: 10.5, design: .monospaced))
                         .foregroundStyle(.white.opacity(0.45))
+                    if !children.isEmpty {
+                        HStack(spacing: 3) {
+                            Image(systemName: allChildrenDone ? "checkmark.circle.fill" : "arrow.turn.down.right")
+                                .font(.system(size: 9))
+                            Text("\(completedChildren)/\(children.count)")
+                                .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                        }
+                        .padding(.horizontal, 5).padding(.vertical, 1)
+                        .background((allChildrenDone ? Color.green : Color.purple).opacity(0.24), in: Capsule())
+                        .foregroundStyle(allChildrenDone ? .green : .white.opacity(0.82))
+                    }
                     if !participantsText.isEmpty {
                         Text(participantsText)
                             .font(.system(size: 10.5))
@@ -239,6 +312,9 @@ struct CopilotSidebarView: View {
         ))
         .padding(.horizontal, 8)
         .contextMenu {
+            Button(item.isCompleted ? "Reopen thread" : "Mark as completed") {
+                Task { await store.toggleThreadCompleted(item.id) }
+            }
             Button(isUnread ? "Mark as read" : "Mark as unread") {
                 Task { await store.setThreadRead(item.id, read: isUnread) }
             }
@@ -249,40 +325,58 @@ struct CopilotSidebarView: View {
         }
     }
 
-    private var agentsSection: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Divider().overlay(Color.white.opacity(0.08)).padding(.top, 8)
-            HStack {
-                Text("Agents").font(InterfaceTypography.metadata.weight(.semibold)).foregroundStyle(.white.opacity(0.68))
-                Spacer()
-                Button { store.showAddAgent = true } label: {
-                    Image(systemName: "plus").font(.caption).foregroundStyle(.white.opacity(0.7))
-                }.buttonStyle(.plain).help("Add Agent")
-            }
-            .padding(.horizontal, 14).padding(.top, 6)
+    private func subThreadRow(_ item: ThreadInboxItem) -> some View {
+        let active = store.activeTab == .chat && store.openThreadRoot?.id == item.id
+        let working = store.agents.contains { store.agentStates[$0.id]?.status == .working && store.agentStates[$0.id]?.activity.contains("#\(item.id)") == true }
+        let isUnread = item.hasUnread || item.hasUnreadMention
 
-            ForEach(filteredAgents) { agent in
-                let state = store.agentStates[agent.id] ?? AgentLiveState()
-                let selected = store.activeTab == .agents && store.selectedAgentID == agent.id
-                Button {
-                    store.selectedAgentID = agent.id
-                    store.activeTab = .agents
-                } label: {
-                    HStack(spacing: 8) {
-                        Circle().fill(statusColor(state.status)).frame(width: 8, height: 8)
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(agent.displayName).font(InterfaceTypography.secondary).lineLimit(1)
-                            Text("@\(agent.username) · \(state.status == .working ? state.activity : agent.role)")
-                                .font(.system(size: 11)).foregroundStyle(.white.opacity(0.65)).lineLimit(1)
-                        }
-                        Spacer()
-                    }
-                    .padding(.horizontal, 10).padding(.vertical, 5)
-                    .foregroundStyle(.white.opacity(0.88))
+        return Button {
+            store.activeTab = .chat
+            store.composingNewThread = false
+            Task { await store.openThread(item.root) }
+        } label: {
+            HStack(spacing: 7) {
+                if item.isCompleted {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.system(size: 12))
+                        .foregroundStyle(.green)
+                } else if working {
+                    Circle().fill(Color.orange).frame(width: 7, height: 7)
+                } else {
+                    Image(systemName: "circle")
+                        .font(.system(size: 11))
+                        .foregroundStyle(isUnread ? Color(red: 0.35, green: 0.68, blue: 1.0) : .white.opacity(0.38))
                 }
-                .buttonStyle(InteractiveRowStyle(selected: selected))
-                .padding(.horizontal, 8)
+                Text(threadTitle(item.root.body))
+                    .font(.system(size: 12, weight: isUnread ? .semibold : .regular))
+                    .foregroundStyle(item.isCompleted ? .white.opacity(0.58) : (isUnread ? .white : .white.opacity(active ? 0.94 : 0.72)))
+                    .lineLimit(1)
+                Spacer(minLength: 4)
+                if let pr = item.root.worktree?.prNumber {
+                    Text("PR #\(pr)")
+                        .font(.system(size: 9.5, weight: .semibold))
+                        .foregroundStyle(.cyan)
+                } else {
+                    Text("#\(item.id)")
+                        .font(.system(size: 10, design: .monospaced))
+                        .foregroundStyle(.white.opacity(0.38))
+                }
             }
+            .padding(.horizontal, 9).padding(.vertical, 5)
+        }
+        .buttonStyle(InteractiveRowStyle(
+            selected: active,
+            baseOpacity: 0,
+            selectedColor: Color(red: 0.25, green: 0.44, blue: 0.72),
+            selectedOpacity: 0.44,
+            cornerRadius: 6
+        ))
+        .padding(.trailing, 8)
+        .contextMenu {
+            Button(item.isCompleted ? "Reopen sub-thread" : "Mark as completed") {
+                Task { await store.toggleThreadCompleted(item.id) }
+            }
+            Button("Copy thread link") { store.copyMessageLink(item.root) }
         }
     }
 
@@ -291,15 +385,5 @@ struct CopilotSidebarView: View {
             .map { $0.trimmingCharacters(in: .whitespaces) }
             .first(where: { !$0.isEmpty }) ?? body
         return first.isEmpty ? String(localized: "Untitled thread") : first
-    }
-
-    private func statusColor(_ status: AgentRunStatus) -> Color {
-        switch status {
-        case .online: return .green
-        case .working: return .orange
-        case .recovering: return .yellow
-        case .error: return .red
-        case .offline: return .gray.opacity(0.6)
-        }
     }
 }

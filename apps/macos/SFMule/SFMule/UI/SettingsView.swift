@@ -87,10 +87,44 @@ struct SettingsView: View {
                         }
                         Spacer(minLength: 8)
                         if status.isInstalled {
-                            Button(status.isAuthenticated ? "Sign in again" : "Open CLI sign-in") {
-                                Task { await store.launchCLILogin(status.provider) }
+                            if status.isAuthenticated {
+                                HStack(spacing: 6) {
+                                    Label("Signed in", systemImage: "checkmark.circle.fill")
+                                        .font(.caption.weight(.semibold))
+                                        .foregroundStyle(.green)
+                                        .padding(.horizontal, 9).padding(.vertical, 4)
+                                        .background(Color.green.opacity(0.14), in: Capsule())
+                                    Menu {
+                                        Button("Switch account in Terminal…") {
+                                            Task { await store.launchCLILogin(status.provider) }
+                                        }
+                                    } label: {
+                                        Image(systemName: "ellipsis.circle")
+                                            .font(.callout)
+                                            .foregroundStyle(.secondary)
+                                    }
+                                    .menuStyle(.borderlessButton)
+                                    .fixedSize()
+                                    .help("Account options")
+                                }
+                            } else if readyViaBYOK {
+                                HStack(spacing: 6) {
+                                    Label("BYOK ready", systemImage: "checkmark.seal.fill")
+                                        .font(.caption.weight(.semibold))
+                                        .foregroundStyle(.green)
+                                        .padding(.horizontal, 9).padding(.vertical, 4)
+                                        .background(Color.green.opacity(0.14), in: Capsule())
+                                    Button("Sign in with CLI") {
+                                        Task { await store.launchCLILogin(status.provider) }
+                                    }
+                                    .buttonStyle(.bordered).controlSize(.small)
+                                }
+                            } else {
+                                Button("Open CLI sign-in") {
+                                    Task { await store.launchCLILogin(status.provider) }
+                                }
+                                .buttonStyle(.borderedProminent).controlSize(.small)
                             }
-                            .buttonStyle(.borderedProminent).controlSize(.small)
                         } else {
                             Button("Install in Terminal…") {
                                 pendingInstallProvider = status.provider
